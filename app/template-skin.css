@@ -1,0 +1,144 @@
+/* StudyForge x Buildify template skin.
+   Loaded right AFTER globals.css (see app/layout.tsx). It only overrides design tokens and
+   a few component looks; no markup, logic or other CSS file is changed.
+   To undo: delete this file and remove its import from app/layout.tsx. */
+
+/* ───────── Tokens ───────── */
+:root {
+  --bg: #ffffff;
+  --bg2: #f2f6ff;
+  --card: #ffffff;
+  --tx: #111827;
+  --tx2: #5b6679;
+  --ac: #286fec;
+  --ac2: #286fec;
+  --ac3: #749ae8;
+  --bd: #e3e9f6;
+  --grad: linear-gradient(120deg, #286fec, #749ae8);
+  --glow1: rgba(40, 111, 236, 0.28);
+  --glow2: rgba(116, 154, 232, 0.24);
+  --glow3: rgba(40, 111, 236, 0.12);
+  --shadow: 0 30px 60px -34px rgba(25, 60, 140, 0.35);
+  --font: var(--font-geist-sans), var(--font-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --serif: var(--font-playfair), Georgia, "Times New Roman", serif;
+  --sky: linear-gradient(180deg, #1457d9 0%, #2f6fe4 30%, #6f9cf0 62%, #bcd1f8 86%, var(--bg) 100%);
+}
+:root[data-theme="dark"] {
+  --ac: #6b9bff;
+  --ac2: #8fb4ff;
+  --ac3: #749ae8;
+  --grad: linear-gradient(120deg, #4b86f5, #749ae8);
+  --glow1: rgba(75, 134, 245, 0.3);
+  --glow2: rgba(116, 154, 232, 0.2);
+  --glow3: rgba(75, 134, 245, 0.14);
+  --sky: linear-gradient(180deg, #0f3f9e 0%, #1c4fb8 34%, #2a5cbd 62%, #16306a 86%, var(--bg) 100%);
+}
+html { scroll-padding-top: 96px; }
+
+/* ───────── Type ───────── */
+h1, h2, h3 { letter-spacing: -0.03em; }
+h2 { font-weight: 600; }
+.grad {
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  color: var(--ac);
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.eyebrow { color: var(--ac); }
+
+/* ───────── Buttons ───────── */
+.btn { border-radius: 999px; font-weight: 600; }
+.btn.pri { background: var(--ac); box-shadow: 0 12px 26px -14px var(--ac); }
+.btn.pri:hover { box-shadow: 0 16px 30px -14px var(--ac); }
+.ico { border-radius: 999px; }
+
+/* ───────── Floating pill header ───────── */
+.hdr {
+  position: fixed; inset: 0 0 auto 0; z-index: 30;
+  background: transparent; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none;
+  padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px 0;
+  pointer-events: none;
+}
+.hdr .wrap {
+  pointer-events: auto; max-width: 1040px; padding: 0 10px 0 20px;
+  background: var(--card); border: 1px solid var(--bd); border-radius: 999px;
+  box-shadow: 0 12px 32px -18px rgba(20, 50, 120, 0.5);
+}
+.nav { height: 58px; }
+.links a { border-radius: 999px; font-weight: 500; font-size: 0.9rem; }
+.links a:hover { color: var(--ac); background: color-mix(in srgb, var(--ac) 8%, transparent); }
+.hdr .btn { min-height: 40px; padding: 9px 18px; font-size: 0.88rem; }
+.hdr .ico { width: 40px; height: 40px; }
+
+/* ───────── Sky hero ───────── */
+.hero {
+  background: var(--sky); color: #fff;
+  padding: clamp(120px, 16vw, 170px) 0 clamp(72px, 9vw, 110px);
+}
+.hero-grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.09) 1px, transparent 1px);
+}
+.blob { display: none; }
+.sym { color: #fff; opacity: 0.2; }
+.hero .tag {
+  background: #fff; color: #111827; border-color: transparent;
+  font-family: var(--serif); font-style: italic; font-weight: 500; font-size: 0.9rem;
+}
+.hero h1 { font-weight: 600; letter-spacing: -0.035em; color: #fff; }
+.hero h1 .grad { color: #fff; }
+.hero .lead.mut, .hero .fine.mut { color: rgba(255, 255, 255, 0.9); }
+.hero .btn.pri { background: #fff; color: var(--ac); box-shadow: 0 14px 30px -14px rgba(0, 20, 80, 0.6); }
+.hero .btn:not(.pri) {
+  background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.45); color: #fff;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+/* cards floating on the blue keep normal dark text */
+.hero .mock, .hero .fl { color: var(--tx); }
+
+/* ───────── Cards and sections ───────── */
+.card { border-radius: 18px; }
+.strip-in { border-radius: 20px; }
+.exam-panel { border-radius: 18px; }
+
+/* "How it works" steps: soft blue cards with a big faded numeral */
+.steps .card {
+  min-height: 230px;
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--ac) 8%, var(--card)),
+    var(--card) 50%,
+    color-mix(in srgb, var(--ac) 16%, var(--card)));
+  border-color: color-mix(in srgb, var(--ac) 22%, var(--bd));
+}
+.steps .card .step-n {
+  position: absolute; right: 8px; bottom: -22px; width: auto; height: auto; margin: 0;
+  display: block; border-radius: 0; font-size: clamp(96px, 12vw, 140px); line-height: 1; font-weight: 800;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ac) 38%, transparent), color-mix(in srgb, var(--ac) 6%, transparent));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  pointer-events: none; user-select: none;
+}
+
+/* ───────── Final call to action ───────── */
+.final .box { border-radius: 28px; background: linear-gradient(180deg, #1457d9 0%, #3f7bea 55%, #8fb2f4 100%); }
+.final .box h2 .grad { color: #fff; }
+.final .btn { color: var(--ac); }
+
+/* ───────── Footer ───────── */
+.fg b { font-weight: 600; }
+
+/* ───────── Login / account pages (visual only, forms untouched) ───────── */
+main.au-page { background: var(--sky); }
+.au-page .au-card {
+  background: var(--card); border: 1px solid rgba(255, 255, 255, 0.55); border-radius: 22px;
+  box-shadow: 0 30px 70px -30px rgba(10, 40, 120, 0.55);
+}
+.au-page .au-form input {
+  background: color-mix(in srgb, var(--tx) 5%, var(--card)); border: 1px solid transparent; border-radius: 12px;
+}
+.au-page .au-form input:focus-visible { border-color: var(--ac); }
+.au-page .btn { border-radius: 999px; }
