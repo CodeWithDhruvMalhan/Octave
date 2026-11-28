@@ -3,6 +3,7 @@ export const BRAND = "StudyForge";
 export const NAV = [
   { href: "#top", label: "Home" },
   { href: "#tools", label: "Explore Tools" },
+  { href: "/pdf-studio", label: "PDF Studio" },
   { href: "#community", label: "Community" },
   { href: "#pricing", label: "Pricing" },
 ];

@@ -49,7 +49,7 @@ export default function Header() {
             </a>
             <div className="links">
               {NAV.map((n) => (
-                <a key={n.label} href={n.href}>
+                <a key={n.label} href={n.href} target={n.href === "/pdf-studio" ? "_blank" : undefined} rel={n.href === "/pdf-studio" ? "noreferrer" : undefined}>
                   {n.label}
                 </a>
               ))}
@@ -88,7 +88,7 @@ export default function Header() {
           <Icon name="close" />
         </button>
         {NAV.map((n) => (
-          <a key={n.label} href={n.href} onClick={close}>
+          <a key={n.label} href={n.href} target={n.href === "/pdf-studio" ? "_blank" : undefined} rel={n.href === "/pdf-studio" ? "noreferrer" : undefined} onClick={close}>
             {n.label}
           </a>
         ))}
