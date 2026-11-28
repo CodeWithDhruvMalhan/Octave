@@ -1,3 +1,4 @@
+import Link from "next/link";
 import ExamSelector from "./ExamSelector";
 import PdfStudio from "./PdfStudio";
 import Icon from "./Icon";
@@ -177,9 +178,9 @@ export function Trial() {
               <li key={p}>{p}</li>
             ))}
           </ul>
-          <a className="btn pri lg" href="#top">
+          <Link className="btn pri lg" href="/login">
             Start My Free Trial
-          </a>
+          </Link>
         </div>
       </div>
     </section>
@@ -237,9 +238,9 @@ export function FinalCta() {
         <div className="box" data-rv>
           <h2>Practise like it’s exam day.</h2>
           <p>One less thing to worry about during preparation.</p>
-          <a className="btn lg" href="#trial">
+          <Link className="btn lg" href="/login">
             Start Your 3-Day Free Trial
-          </a>
+          </Link>
         </div>
       </div>
     </section>

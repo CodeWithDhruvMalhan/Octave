@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import Icon from "./Icon";
 import { BRAND, NAV } from "@/lib/content";
 
@@ -61,12 +62,12 @@ export default function Header() {
               >
                 <Icon name={dark ? "sun" : "moon"} />
               </button>
-              <a className="btn hide-m" href="#trial">
-                Login
-              </a>
-              <a className="btn pri hide-m" href="#trial">
+              <Link className="btn hide-m" href="/login">
+                Sign in
+              </Link>
+              <Link className="btn pri hide-m" href="/login">
                 Start Free Trial
-              </a>
+              </Link>
               <button
                 className="ico burger"
                 onClick={() => setOpen(true)}
@@ -91,12 +92,12 @@ export default function Header() {
             {n.label}
           </a>
         ))}
-        <a href="#trial" onClick={close}>
-          Login
-        </a>
-        <a className="btn pri" href="#trial" onClick={close}>
+        <Link href="/login" onClick={close}>
+          Sign in
+        </Link>
+        <Link className="btn pri" href="/login" onClick={close}>
           Start Free Trial
-        </a>
+        </Link>
       </div>
     </>
   );

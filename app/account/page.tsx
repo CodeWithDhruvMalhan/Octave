@@ -1,9 +1,9 @@
 import Link from "next/link";
-import LinkPhone from "@/components/LinkPhone";
+import { redirect } from "next/navigation";
 import SignOutButton from "@/components/SignOutButton";
 import { requireUser } from "@/lib/session";
 import { getAccess } from "@/lib/subscription";
-import { PHONE_EMAIL_DOMAIN } from "@/lib/auth-shared";
+import { getStudentProfile } from "@/lib/student-profile";
 import { BRAND } from "@/lib/content";
 import "../auth.css";
 
@@ -15,9 +15,10 @@ const fmt = (d: Date | string) =>
 
 export default async function AccountPage() {
   const { user } = await requireUser();
+  const profile = await getStudentProfile(user.id);
+  if (!profile) redirect("/onboarding");
+
   const access = await getAccess(user.id, user.createdAt);
-  const phone = (user as unknown as { phoneNumber?: string | null }).phoneNumber ?? null;
-  const email = user.email.endsWith(PHONE_EMAIL_DOMAIN) ? null : user.email;
 
   return (
     <main className="au-page">
@@ -27,7 +28,7 @@ export default async function AccountPage() {
           <span>{BRAND}</span>
         </Link>
         <h1>Hi, {user.name}</h1>
-        <p className="au-sub">You are logged in. Log in again any time with the same details and you will land here.</p>
+        <p className="au-sub">You are signed in. Sign in again any time with the same details and you will land here.</p>
 
         {access.state === "subscribed" && (
           <div className="au-status good">
@@ -53,8 +54,12 @@ export default async function AccountPage() {
 
         <dl className="au-rows">
           <div><dt>Name</dt><dd>{user.name}</dd></div>
-          {email && <div><dt>Email</dt><dd>{email}</dd></div>}
-          <div><dt>Mobile</dt><dd>{phone ?? "Not added"}</dd></div>
+          <div>
+            <dt>Class</dt>
+            <dd>{profile.study_class === "dropper" ? "Dropper" : `Class ${profile.study_class}`}</dd>
+          </div>
+          <div><dt>Exam</dt><dd>{profile.exam === "boards" ? "Boards" : profile.exam.toUpperCase()}</dd></div>
+          <div><dt>Email</dt><dd>{user.email}</dd></div>
           <div><dt>Member since</dt><dd>{fmt(user.createdAt)}</dd></div>
         </dl>
 
@@ -62,14 +67,6 @@ export default async function AccountPage() {
           <Link className="btn pri" href="/">Go to tools</Link>
           <SignOutButton />
         </div>
-
-        {!phone && (
-          <div className="au-box">
-            <h2>Add your mobile number</h2>
-            <p className="au-sub">Then you can log in with a code on your phone and still reach this same account.</p>
-            <LinkPhone />
-          </div>
-        )}
       </div>
     </main>
   );

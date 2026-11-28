@@ -17,6 +17,7 @@ Needs Node 20.9+ (Node 22+ recommended).
 The app uses Neon's pooled `DATABASE_URL` for server-side queries. Run `neon deploy`
 to provision the Postgres service and populate `.env.local`. The connection check
 at `/api/health/database` runs a live `SELECT 1` against the configured database.
+After the Better Auth migration, the onboarding profile schema is in `db/student_profile.sql`.
 
 ## Structure
 
@@ -42,9 +43,9 @@ lib/content.ts      all copy and data in one place
 - **Brand name**: change `BRAND` in `lib/content.ts`, plus the title and description in `app/layout.tsx`.
 - **Colours**: edit the tokens at the top of `app/globals.css` (`:root` for light, `:root[data-theme="dark"]` for dark).
 
-## Placeholders to replace before launch
+## Before launch
 
-- "Login" and "Start Free Trial" buttons point to `#trial`; "Start My Free Trial" points to `#top`. Wire these to your auth routes in Phase 2.
+- Sign-in and free-trial buttons lead to `/login`. Configure Google OAuth credentials to enable Google sign-in.
 - Footer legal and company links are `#top` placeholders.
 
 ## What changed vs. the original

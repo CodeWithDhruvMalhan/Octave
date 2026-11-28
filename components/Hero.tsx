@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 const SYMBOLS = [
@@ -151,9 +152,9 @@ export default function Hero() {
             Everything you need to study smarter, practise better and stay ahead, all in one powerful student toolkit.
           </p>
           <div className="cta-row">
-            <a className="btn pri lg" href="#trial">
+            <Link className="btn pri lg" href="/login">
               Start Your 3-Day Free Trial
-            </a>
+            </Link>
             <a className="btn lg" href="#tools">
               Explore All Tools
             </a>

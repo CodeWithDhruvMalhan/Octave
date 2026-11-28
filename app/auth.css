@@ -1,4 +1,4 @@
-/* Login + account pages. Uses the design tokens from globals.css. */
+/* Sign-in + account pages. Uses the design tokens from globals.css. */
 .au-page {
   min-height: 100dvh; display: grid; place-items: center;
   padding: max(24px, env(safe-area-inset-top)) 16px 24px;
@@ -11,11 +11,64 @@
   width: 100%; max-width: 440px; background: var(--card);
   border: 1px solid var(--bd); border-radius: 24px; box-shadow: var(--shadow);
   padding: clamp(22px, 5vw, 36px);
+  animation: auth-enter 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 .au-card.wide { max-width: 560px; }
 .au-card .logo { margin-bottom: 22px; }
+.au-back { width: 100%; margin-bottom: 18px; }
 .au-card h1 { font-size: 1.6rem; margin-bottom: 6px; }
 .au-sub { color: var(--tx2); font-size: 0.95rem; margin-bottom: 22px; }
+
+.au-redirect {
+  position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 24px;
+  background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: blur(10px);
+  animation: auth-overlay-in 180ms ease-out both;
+}
+.au-redirect-card {
+  width: min(100%, 360px); padding: 32px 26px; border: 1px solid var(--bd); border-radius: 24px;
+  background: var(--card); box-shadow: var(--shadow); text-align: center;
+  animation: auth-enter 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.au-redirect-orbit {
+  position: relative; width: 68px; height: 68px; display: grid; place-items: center; margin: 0 auto 20px;
+}
+.au-redirect-orbit::before {
+  content: ""; position: absolute; inset: 0; border: 3px solid var(--bd); border-top-color: var(--ac);
+  border-right-color: var(--ac); border-radius: 50%; animation: auth-spin 850ms linear infinite;
+}
+.au-redirect-orbit span {
+  width: 48px; height: 48px; display: grid; place-items: center; border: 1px solid var(--bd);
+  border-radius: 50%; background: #fff; color: #4285f4; font-weight: 800;
+}
+.au-redirect-title { margin-bottom: 8px; font-size: 1.05rem; font-weight: 800; }
+.au-redirect-copy { color: var(--tx2); font-size: 0.9rem; }
+.au-loading { display: grid; gap: 18px; }
+.au-skeleton {
+  height: 16px; border-radius: 999px;
+  background: linear-gradient(90deg, var(--bg2), color-mix(in srgb, var(--ac) 14%, var(--bg2)), var(--bg2));
+  background-size: 200% 100%;
+  animation: auth-shimmer 1s linear infinite;
+}
+.au-skeleton.brand { width: 45%; height: 24px; margin-bottom: 10px; }
+.au-skeleton.title { width: 70%; height: 28px; }
+.au-skeleton.control { height: 48px; border-radius: 12px; }
+@keyframes auth-enter {
+  from { opacity: 0; transform: translateY(8px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes auth-shimmer {
+  to { background-position: -200% 0; }
+}
+@keyframes auth-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes auth-overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .au-card, .au-skeleton, .au-redirect, .au-redirect-card, .au-redirect-orbit::before { animation: none; }
+}
 
 .au-google { width: 100%; }
 .au-google b {
@@ -25,16 +78,6 @@
 .au-or { display: flex; align-items: center; gap: 12px; color: var(--tx2); font-size: 0.82rem; margin: 18px 0; }
 .au-or::before, .au-or::after { content: ""; flex: 1; height: 1px; background: var(--bd); }
 
-.au-tabs {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px;
-  background: var(--bg2); border: 1px solid var(--bd); border-radius: 14px; margin-bottom: 8px;
-}
-.au-tabs button {
-  min-height: 42px; border: 0; border-radius: 10px; background: transparent; color: var(--tx2);
-  font: 700 0.92rem var(--font); cursor: pointer; transition: background 0.15s, color 0.15s;
-}
-.au-tabs button[aria-selected="true"] { background: var(--card); color: var(--tx); box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.35); }
-
 .au-form label { display: block; font-size: 0.82rem; font-weight: 700; margin: 14px 0 6px; }
 .au-form input {
   width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--bd);
@@ -43,8 +86,6 @@
 .au-form input:focus-visible { outline: 3px solid var(--ac); outline-offset: 1px; }
 .au-form .btn { width: 100%; margin-top: 18px; }
 .au-form .btn:disabled { opacity: 0.6; cursor: wait; transform: none; }
-.au-code { letter-spacing: 0.5em; text-align: center; font-size: 1.3rem; }
-
 .au-msg { margin-top: 14px; font-size: 0.88rem; font-weight: 600; }
 .au-msg.err { color: var(--err); }
 .au-msg.ok { color: var(--ok); }
@@ -66,3 +107,39 @@
 .au-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .au-box { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--bd); }
 .au-box h2 { font-size: 1.05rem; margin-bottom: 4px; }
+
+/* Student onboarding */
+.onboarding-progress {
+  height: 6px; overflow: hidden; border-radius: 999px; background: var(--bg2); margin: 4px 0 24px;
+}
+.onboarding-progress span {
+  display: block; height: 100%; border-radius: inherit; background: var(--grad);
+  transition: width 220ms ease;
+}
+.onboarding-step { margin-bottom: 8px; color: var(--ac); font-size: 0.75rem; font-weight: 800; letter-spacing: 0.12em; }
+.onboarding h1 { font-size: clamp(1.45rem, 5vw, 1.8rem); margin-bottom: 8px; }
+.onboarding .au-sub { margin-bottom: 24px; }
+.onboarding-name label { display: block; margin-bottom: 8px; font-size: 0.85rem; font-weight: 700; }
+.onboarding-name input {
+  width: 100%; padding: 14px 16px; border: 1px solid var(--bd); border-radius: 14px;
+  background: var(--bg2); color: var(--tx); font: inherit; font-weight: 600;
+}
+.onboarding-name input:focus-visible { outline: 3px solid var(--ac); outline-offset: 1px; }
+.onboarding-options { display: grid; gap: 10px; }
+.onboarding-option {
+  display: grid; gap: 4px; width: 100%; padding: 15px 16px; text-align: left;
+  border: 1px solid var(--bd); border-radius: 14px; background: var(--card); color: var(--tx);
+  cursor: pointer; transition: border-color 160ms ease, background 160ms ease, transform 160ms ease;
+}
+.onboarding-option:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--ac) 55%, var(--bd)); }
+.onboarding-option.selected {
+  border-color: var(--ac); background: color-mix(in srgb, var(--ac) 9%, var(--card));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ac) 16%, transparent);
+}
+.onboarding-option span { font-weight: 800; }
+.onboarding-option small { color: var(--tx2); font: inherit; font-size: 0.82rem; }
+.onboarding-actions { display: flex; justify-content: space-between; gap: 12px; margin-top: 24px; }
+.onboarding-actions .btn { min-width: 120px; }
+@media (prefers-reduced-motion: reduce) {
+  .onboarding-progress span, .onboarding-option { transition: none; }
+}
