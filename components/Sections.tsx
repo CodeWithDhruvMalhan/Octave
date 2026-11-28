@@ -93,6 +93,14 @@ export function Tools() {
               Upload a question paper, review the extracted questions, add the key, then sit it in an NTA-style interface.
               Not affiliated with NTA.
             </p>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 18 }}>
+              <a className="btn pri" href="/exam-studio">
+                Open Exam Studio
+              </a>
+              <a className="btn" href="/exam-studio/custom">
+                Custom test
+              </a>
+            </div>
           </div>
 
           <div className="card" data-rv>

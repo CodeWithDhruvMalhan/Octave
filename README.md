@@ -1,6 +1,6 @@
 # StudyForge – Next.js app
 
-StudyForge is a Next.js App Router application with a browser-based PDF Studio.
+StudyForge is a Next.js App Router application with a browser-based PDF Studio and Exam Studio.
 
 ## Run it
 
@@ -28,17 +28,20 @@ app/
   page.tsx          page composition
   globals.css       design tokens, light/dark themes, all styles
   pdf-studio/       tool directory, dedicated tool pages, and notes workflow
+  exam-studio/      Paper to CBT, Custom test, the test screen and results
 components/
   Header.tsx        sticky nav, theme toggle, mobile drawer          (client)
   Hero.tsx          hero, layered parallax, interactive CBT preview   (client)
   ExamSelector.tsx  Class 11 / 12 / JEE / NEET picker                 (client)
   PdfStudio.tsx     PDF Studio launch link
   pdf/              browser UI for tool directory, utilities, and guided workflow
+  exam/             browser UI for Exam Studio                        (client)
   Effects.tsx       scroll progress, reveal-on-scroll, card spotlight (client)
   Sections.tsx      all other sections                                (server)
   Footer.tsx, Icon.tsx
 lib/content.ts      all copy and data in one place
 lib/pdf/            shared PDF processing and output validation
+lib/exam/           scanned paper reading, scoring, timing and on-device storage
 ```
 
 ## PDF Studio
@@ -69,6 +72,24 @@ content-aware dark-background cleanup, image/diagram protection regions, region 
 lossless target-size compression, complete layout/numbering controls, and full
 individual-image previews/downloads. These are intentionally not represented as working
 controls yet.
+
+## Exam Studio
+
+Open `/exam-studio`. Like other paid tools it calls `requireAccess()`, so it needs a signed-in
+student with a subscription or a running free trial. To open it to everyone, remove that call and
+its import from `app/exam-studio/layout.tsx`.
+
+- Paper to CBT: upload a scanned or photographed question paper (PDF or images), check where each
+  question starts, confirm the answer key, then sit it as a timed test.
+- The student sets the total time, the marking scheme and an optional question reading time before
+  the test (including none).
+- Results show the score, section and time breakdown, and each question beside the correct answer.
+- Custom test builds a new test from saved papers, for example from questions answered wrongly.
+
+Papers are read on the device and are not uploaded. Papers and results are stored in the browser
+(IndexedDB), so they do not follow the account to another device. Automatic reading can be wrong,
+especially on blurred or skewed scans, which is why the student checks questions and answers before
+the test. If a paper has no readable answer key, the test can still be taken without a score.
 
 ## Editing
 

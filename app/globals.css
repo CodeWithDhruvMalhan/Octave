@@ -115,7 +115,7 @@ section { padding: clamp(56px, 9vw, 104px) 0; position: relative; }
   box-shadow: 0 8px 18px -8px var(--ac);
 }
 .links { display: flex; gap: 4px; }
-.links a { padding: 8px 14px; border-radius: 10px; font-weight: 600; font-size: 0.92rem; color: var(--tx2); transition: color 0.15s, background 0.15s; }
+.links a { padding: 8px 11px; white-space: nowrap; border-radius: 10px; font-weight: 600; font-size: 0.92rem; color: var(--tx2); transition: color 0.15s, background 0.15s; }
 .links a:hover { color: var(--tx); background: color-mix(in srgb, var(--tx) 6%, transparent); }
 .act { display: flex; gap: 8px; align-items: center; }
 .ico {
@@ -137,7 +137,7 @@ section { padding: clamp(56px, 9vw, 104px) 0; position: relative; }
 .drawer a:not(.btn):hover { background: var(--bg2); }
 .drawer .btn { margin-top: 8px; }
 .drawer .close { position: absolute; top: 14px; right: 14px; }
-@media (max-width: 860px) {
+@media (max-width: 1160px) {
   .links, .act .hide-m { display: none; }
   .burger { display: grid; }
 }
