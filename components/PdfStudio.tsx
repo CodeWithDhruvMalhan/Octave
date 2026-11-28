@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 
-const OPTIONS = [1, 2, 4, 6, 8] as const;
+const OPTIONS = [1, 2, 3, 4, 6, 8] as const;
 
 // Sheet layout (columns) for each slides-per-page choice
-const COLS: Record<number, number> = { 1: 1, 2: 1, 4: 2, 6: 2, 8: 2 };
+const COLS: Record<number, number> = { 1: 1, 2: 1, 3: 1, 4: 2, 6: 2, 8: 2 };
 
 export default function PdfStudio() {
   const [raw, setRaw] = useState("150");
