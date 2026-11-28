@@ -77,7 +77,7 @@ export function Tools() {
             <span className="pill">Class 12</span>
             <span className="pill">JEE</span>
             <span className="pill">NEET</span>
-            <h3>PDF Studio · NotesCrafter</h3>
+            <h3>PDF Studio</h3>
             <p className="mut">Turn lecture slides into print-ready notes. Try the page-savings calculator.</p>
             <PdfStudio />
           </div>
