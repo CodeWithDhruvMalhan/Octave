@@ -90,7 +90,7 @@ export default function Questions({ id }: { id: string }) {
     autosave.queue(next);
   };
   const setLayout = (patch: Partial<PageLayout>) => update({ layout: latest.current!.layout.map((l, i) => (i === page ? { ...l, ...patch } : l)) });
-  const setMarkers = (markers: Marker[]) => update({ markers: sortMarkers(markers) });
+  const setMarkers = (markers: Marker[]) => update({ markers: sortMarkers(markers, latest.current!.layout) });
   const patchMarker = (mid: string, patch: Partial<Marker>) => setMarkers(latest.current!.markers.map((m) => (m.id === mid ? { ...m, ...patch } : m)));
 
   const layout = pages.layout[page]!;
@@ -131,7 +131,7 @@ export default function Questions({ id }: { id: string }) {
     const y = Math.max(0, p.y - Math.round(layout.h / 150));
     const marker: Marker = { id: markerId(), page, column: p.column, y, type: mode === 'end' ? 'stop' : 'question', num: 0 };
     if (marker.type === 'question') {
-      const before = sortMarkers([...pages.markers, marker]);
+      const before = sortMarkers([...pages.markers, marker], pages.layout);
       const prior = before.slice(0, before.findIndex((m) => m.id === marker.id)).filter((m) => m.type === 'question');
       marker.num = (prior[prior.length - 1]?.num ?? 0) + 1;
     }
