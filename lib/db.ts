@@ -1,10 +1,23 @@
 import { neon } from "@neondatabase/serverless";
+import { Pool } from "pg";
 
-export function getDatabase() {
+function getDatabaseUrl() {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
     throw new Error("DATABASE_URL is not configured");
   }
 
-  return neon(connectionString);
+  return connectionString;
+}
+
+declare global {
+  var pgPool: Pool | undefined;
+}
+
+export const pool =
+  globalThis.pgPool ??
+  (globalThis.pgPool = new Pool({ connectionString: getDatabaseUrl(), max: 5 }));
+
+export function getDatabase() {
+  return neon(getDatabaseUrl());
 }
