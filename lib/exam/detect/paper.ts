@@ -15,6 +15,15 @@ export interface Marker {
   num: number;
 }
 
+/** A full-width banner; what is below it flows separately from what is above it. */
+export interface Break {
+  top: number;
+  bottom: number;
+}
+
+/** Which horizontal band of the page a position is in (0 above the first banner). */
+export const bandAt = (breaks: Break[] | undefined, y: number) => (breaks ?? []).filter((b) => (b.top + b.bottom) / 2 <= y).length;
+
 export interface PageLayout {
   w: number;
   h: number;
@@ -23,6 +32,8 @@ export interface PageLayout {
   top: number;
   bottom: number;
   role: PageRole;
+  /** full-width banners such as "PART-II (CHEMISTRY)"; each starts a new band of columns */
+  breaks?: Break[];
 }
 
 export interface Detection {
@@ -44,11 +55,13 @@ function fillGaps(analyses: PageAnalysis[], chosen: Candidate[], keyAt: { page: 
   if (chosen.length < 3) return chosen;
   // a page that starts the key and has no readable question only holds headings
   const keyOnly = keyAt && !chosen.some((c) => c.page === keyAt.page) ? keyAt.page : -1;
+  const band = (c: { page: number; y: number }) => bandAt(analyses[c.page]!.breaks, c.y);
   const order = (a: { page: number; column: number; y: number }, b: { page: number; column: number; y: number }) =>
-    a.page - b.page || a.column - b.column || a.y - b.y;
+    a.page - b.page || band(a) - band(b) || a.column - b.column || a.y - b.y;
   const margins = analyses.flatMap((a, page) =>
     a.rows
-      .filter((r) => page !== keyOnly && Math.abs(r.indent) < 0.6 && r.y >= a.top && r.y + r.h <= a.bottom)
+      // a question number is a short first word; headings such as "SECTION-3" or "Single Correct Type" are not
+      .filter((r) => page !== keyOnly && Math.abs(r.indent) < 0.6 && r.lead <= 5 && r.leadW <= 4.5 && r.gap >= 1.2 && r.y >= a.top && r.y + r.h <= a.bottom)
       .filter((r) => !keyAt || page < keyAt.page || (page === keyAt.page && r.y < keyAt.y - a.textHeight * 2.5))
       .map((r) => ({ page, column: r.column, y: r.y })),
   );
@@ -76,6 +89,7 @@ export function assemblePaper(analyses: PageAnalysis[]): Detection {
     top: a.top,
     bottom: a.bottom,
     role: 'questions',
+    breaks: a.breaks.filter((b) => b.top > a.top - 4 && b.bottom < a.bottom + 4),
   }));
 
   // answer key: normally at the end of the paper
@@ -96,15 +110,29 @@ export function assemblePaper(analyses: PageAnalysis[]): Detection {
       found.push({ ...c, page });
     }
   });
-  found.sort((a, b) => a.page - b.page || a.column - b.column || a.y - b.y);
+  const bandOf = (c: { page: number; y: number }) => bandAt(analyses[c.page]!.breaks, c.y);
+  found.sort((a, b) => a.page - b.page || bandOf(a) - bandOf(b) || a.column - b.column || a.y - b.y);
   let chosen = pickSequence(found);
 
-  // numbered instructions on a cover page are not questions
-  const restart = chosen.findIndex((c, i) => i > 0 && c.num <= chosen[i - 1]!.num);
-  if (restart > 0 && chosen.slice(0, restart).every((c) => c.page === 0) && chosen[restart]!.page > 0 && chosen.length - restart > restart) {
-    chosen = chosen.slice(restart);
-    pages[0]!.role = 'skip';
+  // Numbered instructions ("1. Fill in the particulars", "OMR instructions 1-7") come before the first
+  // real question and restart at 1 when the questions begin. Drop every such leading run, whatever page it
+  // is on, and leave out every page before the first real question.
+  for (let guard = 0; guard < 6; guard++) {
+    const restart = chosen.findIndex((c, i) => i > 0 && c.num <= chosen[i - 1]!.num);
+    if (restart <= 0) break;
+    const lead = chosen.slice(0, restart);
+    const rest = chosen.slice(restart);
+    const before = rest[0]!.page;
+    // a short run that ends on an earlier page than the one that follows is an instruction list;
+    // sections that restart numbering are as long as the run after them and share pages with it
+    if (lead.every((c) => c.page < before) && rest.length > lead.length) chosen = rest;
+    else break;
   }
+  if (chosen.length) for (let p = 0; p < chosen[0]!.page; p++) pages[p]!.role = 'skip';
+
+  // A lone "1." after the last question is a list entry (List-II of a matching question), not a new section.
+  const lastRestart = chosen.reduce((at, c, i) => (i > 0 && c.num <= chosen[i - 1]!.num ? i : at), 0);
+  if (lastRestart > 0 && chosen.length - lastRestart < 2) chosen = chosen.slice(0, lastRestart);
 
   chosen = fillGaps(analyses, chosen, keyAt);
 
@@ -116,15 +144,18 @@ export function assemblePaper(analyses: PageAnalysis[]): Detection {
     analyses.forEach((a, page) => {
       const k = keyAt as { page: number; y: number } | null;
       if (k && page >= k.page) return;
-      a.columns.forEach((_, column) => {
-        const rows = a.rows.filter((r) => r.column === column && r.y >= a.top && r.y < a.bottom).sort((x, y) => x.y - y.y);
-        const margin = Math.min(...rows.map((r) => r.x));
-        let end = -Infinity;
-        for (const r of rows) {
-          if (r.y - end > a.textHeight * 1.4 && r.x - margin < a.textHeight * 1.5) chosen.push({ page, column, y: r.y, num: ++num, sure: 0, indent: 0 });
-          end = r.y + r.h;
-        }
-      });
+      for (let band = 0; band <= a.breaks.length; band++) {
+        a.columns.forEach((_, column) => {
+          const rows = a.rows.filter((r) => r.column === column && r.y >= a.top && r.y < a.bottom && bandAt(a.breaks, r.y) === band).sort((x, y) => x.y - y.y);
+          if (!rows.length) return;
+          const margin = Math.min(...rows.map((r) => r.x));
+          let end = -Infinity;
+          for (const r of rows) {
+            if (r.y - end > a.textHeight * 1.4 && r.x - margin < a.textHeight * 1.5) chosen.push({ page, column, y: r.y, num: ++num, sure: 0, indent: 0 });
+            end = r.y + r.h;
+          }
+        });
+      }
     });
   }
 
@@ -143,10 +174,15 @@ export function assemblePaper(analyses: PageAnalysis[]): Detection {
     }
     for (let p = k.page + (questionsAbove ? 1 : 0); p < pages.length; p++) pages[p]!.role = 'key';
   }
-  return { pages, markers: sortMarkers(markers), key, guessed };
+  return { pages, markers: sortMarkers(markers, pages), key, guessed };
 }
 
-export const sortMarkers = (m: Marker[]) => [...m].sort((a, b) => a.page - b.page || a.column - b.column || a.y - b.y);
+/** Reading order: page, band (above/below a banner), column, then top to bottom. */
+export const sortMarkers = (m: Marker[], pages?: PageLayout[]) =>
+  [...m].sort((a, b) => {
+    const band = (x: Marker) => bandAt(pages?.[x.page]?.breaks, x.y);
+    return a.page - b.page || band(a) - band(b) || a.column - b.column || a.y - b.y;
+  });
 
 export interface Segment {
   page: number;
@@ -167,18 +203,25 @@ export interface Region {
  * column or page when needed.
  */
 export function buildRegions(pages: PageLayout[], markers: Marker[]): Region[] {
-  interface Slot { page: number; column: number; x0: number; x1: number }
+  interface Slot { page: number; band: number; column: number; x0: number; x1: number; y0: number; y1: number }
   const slots: Slot[] = [];
   pages.forEach((p, page) => {
     if (p.role !== 'questions') return;
     const edges = [0, ...p.splits, p.w];
-    for (let column = 0; column < edges.length - 1; column++) slots.push({ page, column, x0: edges[column]!, x1: edges[column + 1]! });
+    const breaks = p.breaks ?? [];
+    for (let band = 0; band <= breaks.length; band++) {
+      const y0 = Math.max(p.top, band ? breaks[band - 1]!.bottom : p.top);
+      const y1 = Math.min(p.bottom, band < breaks.length ? breaks[band]!.top : p.bottom);
+      for (let column = 0; column < edges.length - 1; column++) slots.push({ page, band, column, x0: edges[column]!, x1: edges[column + 1]!, y0, y1 });
+    }
   });
   const slotOf = (m: Marker) => {
-    const columns = pages[m.page]!.splits.length;
-    return slots.findIndex((s) => s.page === m.page && s.column === Math.min(m.column, columns));
+    const p = pages[m.page]!;
+    const column = Math.min(m.column, p.splits.length);
+    const band = bandAt(p.breaks, m.y);
+    return slots.findIndex((s) => s.page === m.page && s.band === band && s.column === column);
   };
-  const ordered = sortMarkers(markers).filter((m) => slotOf(m) >= 0);
+  const ordered = sortMarkers(markers, pages).filter((m) => slotOf(m) >= 0);
   const out: Region[] = [];
   ordered.forEach((m, i) => {
     if (m.type !== 'question') return;
@@ -187,11 +230,10 @@ export function buildRegions(pages: PageLayout[], markers: Marker[]): Region[] {
     // without a following marker the question ends with its column
     const to = next ? slotOf(next) : from;
     const segments: Segment[] = [];
-    for (let s = from; s <= Math.min(to, from + 2); s++) {
+    for (let s = from; s <= Math.min(to, from + 3); s++) {
       const slot = slots[s]!;
-      const page = pages[slot.page]!;
-      const y0 = s === from ? m.y : page.top;
-      const y1 = next && s === to ? next.y : page.bottom;
+      const y0 = s === from ? m.y : slot.y0;
+      const y1 = next && s === to ? next.y : slot.y1;
       if (y1 - y0 > 4) segments.push({ page: slot.page, x: slot.x0, y: y0, w: slot.x1 - slot.x0, h: y1 - y0 });
     }
     out.push({ markerId: m.id, num: m.num, segments });

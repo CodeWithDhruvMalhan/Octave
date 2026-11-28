@@ -12,6 +12,11 @@ export interface TextRow {
   x: number;
   /** distance from the column's left margin, in text heights */
   indent: number;
+  /** glyph count and width (in text heights) of the first word: "41." is short, "SECTION-3" is not */
+  lead: number;
+  leadW: number;
+  /** space after the first word in text heights; a question number is followed by a wide gap, a heading is alone */
+  gap: number;
 }
 
 export interface PageAnalysis {
@@ -23,6 +28,8 @@ export interface PageAnalysis {
   top: number;
   bottom: number;
   rows: TextRow[];
+  /** full-width banners ("PART-II (CHEMISTRY)") that split the page into separately flowing bands */
+  breaks: { top: number; bottom: number }[];
   candidates: (ReadNumber & { column: number; y: number; indent: number })[];
   /** answers read from key-like lines, with the position where the key begins */
   key: KeyEntry[];
@@ -43,6 +50,31 @@ function symbolsOf(mask: Uint8Array, w: number, line: Line, gh: number, limit = 
   return { symbols: out, cells };
 }
 
+/**
+ * Full-width dark bars. A bar is many text heights wide and a few high, so thin rules, table borders and
+ * text lines do not count. The page frame is fused to the bar, so rows are scanned instead of blobs.
+ */
+export function findBreaks(mask: Uint8Array, w: number, h: number, gh: number): { top: number; bottom: number }[] {
+  const x0 = Math.round(w * 0.12);
+  const x1 = Math.round(w * 0.88);
+  const out: { top: number; bottom: number }[] = [];
+  let start = -1;
+  const close = (end: number) => {
+    const height = end - start;
+    if (start >= 0 && height >= gh * 1.4 && height <= gh * 7) out.push({ top: start, bottom: end });
+    start = -1;
+  };
+  for (let y = 0; y < h; y++) {
+    let ink = 0;
+    for (let x = x0; x < x1; x++) ink += mask[y * w + x]!;
+    if (ink > (x1 - x0) * 0.62) {
+      if (start < 0) start = y;
+    } else if (start >= 0) close(y);
+  }
+  if (start >= 0) close(h);
+  return out;
+}
+
 export function analyzePage(gray: Gray, readKey = true): PageAnalysis {
   const { w, h } = gray;
   const mask = binarize(flatten(gray));
@@ -50,6 +82,7 @@ export function analyzePage(gray: Gray, readKey = true): PageAnalysis {
   const gh = textHeight(blobs, h);
   const glyphs = textGlyphs(blobs, gh, w, h);
   const columns = findColumns(glyphs, blobs, gh, w, h);
+  const breaks = findBreaks(mask, w, h, gh);
 
   const rows: TextRow[] = [];
   const candidates: PageAnalysis['candidates'] = [];
@@ -61,12 +94,21 @@ export function analyzePage(gray: Gray, readKey = true): PageAnalysis {
     const lines = findLines(glyphs, column, gh);
     allLines.push(...lines);
     // the left margin is the left-most position shared by several lines
-    const starts = lines.filter((l) => l.words.reduce((n, word) => n + word.glyphs.length, 0) >= 2).map((l) => l.x).sort((a, b) => a - b);
-    const margin = starts.find((x, i) => starts.filter((o, k) => k >= i && o - x < gh).length >= Math.min(2, starts.length)) ?? column.x0;
+    // Footers (links, page numbers) are cut in two by the column edge and leave stray starts left of the real
+    // margin, so the margin is estimated from body lines only, and from lines that begin with a short word.
+    const countGlyphs = (l: Line) => l.words.reduce((n, word) => n + word.glyphs.length, 0);
+    const marginOf = (pool: Line[]) => {
+      const xs = pool.map((l) => l.x).sort((a, b) => a - b);
+      return xs.find((x, i) => xs.filter((o, k) => k >= i && o - x < gh).length >= Math.min(2, xs.length));
+    };
+    const body = lines.filter((l) => countGlyphs(l) >= 2 && l.y > h * 0.03 && l.y < h * 0.9);
+    const shortLead = body.filter((l) => l.words[0]!.glyphs.length <= 5 && l.words[0]!.w <= gh * 4.5);
+    const margin = marginOf(shortLead) ?? marginOf(body) ?? marginOf(lines.filter((l) => countGlyphs(l) >= 2)) ?? column.x0;
 
     for (const line of lines) {
       const indent = (line.x - margin) / gh;
-      rows.push({ column: c, x: line.x, y: line.y, h: line.h, indent });
+      const first = line.words[0];
+      rows.push({ column: c, x: line.x, y: line.y, h: line.h, indent, lead: first ? first.glyphs.length : 0, leadW: first ? first.w / gh : 0, gap: first && line.words[1] ? (line.words[1].x - first.x - first.w) / gh : 0 });
       if (indent > 2.2) continue;
       const { symbols } = symbolsOf(mask, w, line, gh, 9);
       const n = readQuestionNumber(symbols, symbols.map((s) => s.gap));
@@ -166,6 +208,7 @@ export function analyzePage(gray: Gray, readKey = true): PageAnalysis {
     top: Math.max(0, top - pad),
     bottom: Math.min(h, bottom + pad),
     rows,
+    breaks,
     candidates,
     key,
     keyStart,
