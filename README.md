@@ -10,7 +10,13 @@ npm run dev        # http://localhost:3000
 npm run build && npm start
 ```
 
-Needs Node 18.18+ (Node 20+ recommended).
+Needs Node 20.9+ (Node 22+ recommended).
+
+## Neon Postgres
+
+The app uses Neon's pooled `DATABASE_URL` for server-side queries. Run `neon deploy`
+to provision the Postgres service and populate `.env.local`. The connection check
+at `/api/health/database` runs a live `SELECT 1` against the configured database.
 
 ## Structure
 
