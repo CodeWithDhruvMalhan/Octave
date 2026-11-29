@@ -5,6 +5,8 @@ import { openPaperFile, type PaperFile } from './pages';
 import type { PageAnalysis } from './detect/page';
 import { assemblePaper, buildRegions, type Detection, type Marker, type PageLayout } from './detect/paper';
 import { applyAnswer, usesNumberLabels } from './keys';
+import { AiUnavailable, readPagesWithAi } from './ai/client';
+import { applyAi, needsAi } from './ai/merge';
 import type { Paper, Question } from './types';
 
 /** longer side of a stored page, which makes an upright A4 page about 1500 wide */
@@ -29,7 +31,7 @@ export async function readPaper(
   files: File[],
   onProgress: (done: number, total: number) => void,
   signal: AbortSignal,
-): Promise<{ images: Blob[]; detection: Detection }> {
+): Promise<{ images: Blob[]; detection: Detection; ai: 'not needed' | 'used' | 'unavailable' }> {
   const sources: PaperFile[] = [];
   try {
     for (const file of files) sources.push(await openPaperFile(file));
@@ -55,7 +57,18 @@ export async function readPaper(
       }
     }
     throwIfAborted(signal);
-    return { images, detection: assemblePaper(analyses) };
+    const local = assemblePaper(analyses);
+    // The on-device reader is tried first. Only a paper whose numbering or answer key looks wrong is sent to
+    // the AI service, which keeps clean papers private and fast, and keeps the cost down.
+    if (!needsAi(local)) return { images, detection: local, ai: 'not needed' };
+    try {
+      const pages = await readPagesWithAi(images, signal, onProgress);
+      return { images, detection: applyAi(local, pages), ai: 'used' };
+    } catch (error) {
+      // a cancelled job stays cancelled; any other failure keeps the on-device result
+      if (!(error instanceof AiUnavailable)) throw error;
+      return { images, detection: local, ai: 'unavailable' };
+    }
   } finally {
     sources.forEach((s) => s.destroy());
   }

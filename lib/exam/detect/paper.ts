@@ -97,7 +97,10 @@ export function assemblePaper(analyses: PageAnalysis[]): Detection {
   const markers: Marker[] = [];
   let keyAt: { page: number; y: number } | null = null;
   analyses.forEach((a, page) => {
-    if (!a.keyStart || (page < analyses.length / 2 && analyses.length > 3)) return;
+    // A key is normally at the end, but a paper uploaded together with its solutions has the key in the
+    // middle. A long key (a real answer table) is accepted anywhere after the first page.
+    const early = page < analyses.length / 2 && analyses.length > 3;
+    if (!a.keyStart || (early && (page === 0 || a.key.length < 12))) return;
     keyAt ??= { page, y: a.keyStart.y };
     for (const e of a.key) if (!key.has(e.num) || (e.sure && !key.get(e.num)!.sure)) key.set(e.num, e);
   });
