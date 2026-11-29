@@ -33,7 +33,7 @@ export default function PaperHome() {
   };
   const read = () =>
     job.run(async (signal, onProgress) => {
-      const { images, detection } = await readPaper(files, onProgress, signal);
+      const { images, detection, ai } = await readPaper(files, onProgress, signal);
       const id = newId();
       const now = Date.now();
       const paper: Paper = {
@@ -47,13 +47,15 @@ export default function PaperHome() {
         config: PRESETS[0]!.config,
       };
       await savePaper(paper, { paperId: id, images, layout: detection.pages, markers: detection.markers, key: [...detection.key.values()], clean: true });
+      if (ai === 'used') toast('Some pages were hard to read on this device, so an AI service helped. Please check the questions and answers.');
+      else if (ai === 'unavailable' && !detection.guessed) toast('Some questions or answers may be missing. Please check them.', 'error');
       if (detection.guessed) toast('Question numbers could not be read, so starts were guessed. Please check them.', 'error');
       router.push(routes.paper(id, 'questions'));
     });
 
   const papers = library.data?.papers;
   return (
-    <ToolPage title="Paper to CBT" blurb="Turn a question paper into a timed, computer style test. It is read on this device and never uploaded.">
+    <ToolPage title="Paper to CBT" blurb="Turn a question paper into a timed, computer style test. It is read on this device. Only if a paper is hard to read, its page pictures are sent to an AI service to help.">
       <ResumeBanner />
 
       {job.busy ? (

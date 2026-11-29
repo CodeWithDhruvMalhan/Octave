@@ -44,6 +44,26 @@ lib/pdf/            shared PDF processing and output validation
 lib/exam/           scanned paper reading, scoring, timing and on-device storage
 ```
 
+## AI help for hard-to-read papers (Exam Studio)
+
+Exam Studio reads papers on the device first. When the question numbers or the answer key look wrong
+(gaps in the numbering, or fewer answers than questions), the page pictures are sent one page at a time to
+`/api/exam/ai-page`, which asks a Gemini vision model for each page's role, the start of every question and
+any answer table. Clean papers never leave the device.
+
+Set these in your hosting environment (and `.env.local` for development):
+
+| Variable | Purpose | Default |
+| --- | --- | --- |
+| `GEMINI_API_KEY` | Google AI Studio key. Without it the AI step is skipped and the on-device result is used. | none |
+| `GEMINI_MODEL` | Model name, so it can be changed without code. Use a Flash class model. | `gemini-2.5-flash` |
+| `EXAM_AI_PAGES_PER_MINUTE` | Pages one user may send per minute. | `90` |
+| `EXAM_AI_PAGES_PER_DAY` | Pages one user may send per day. | `600` |
+
+The route needs a signed-in user with an active trial or subscription. The per-user limits are counted by each
+server instance, so on serverless hosting they are a guard against runaway use, not an exact quota; for a hard
+quota keep a counter in Postgres. Busy replies (429 / 503) are retried by the browser with a delay.
+
 ## PDF Studio
 
 Open `/pdf-studio` to search the PDF tools. Each tool card opens its own browser tab.
