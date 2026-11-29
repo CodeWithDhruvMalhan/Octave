@@ -1,6 +1,5 @@
 import Link from "next/link";
 import ExamSelector from "./ExamSelector";
-import PdfStudio from "./PdfStudio";
 import Icon from "./Icon";
 import { FAQ, PRICING_STEPS, PROBLEMS, STATS, STEPS, TRIAL_PERKS } from "@/lib/content";
 
@@ -69,20 +68,6 @@ export function Tools() {
           <p className="mut">Your notes deserve better than 150 printed slides.</p>
         </div>
         <div className="bento">
-          <div className="card w4" data-rv>
-            <div className="ibox">
-              <Icon name="file" />
-            </div>
-            <span className="pill live">Live in v1</span>
-            <span className="pill">Class 11</span>
-            <span className="pill">Class 12</span>
-            <span className="pill">JEE</span>
-            <span className="pill">NEET</span>
-            <h3>PDF Studio</h3>
-            <p className="mut">Turn lecture slides into print-ready notes. Try the page-savings calculator.</p>
-            <PdfStudio />
-          </div>
-
           <div className="card" data-rv>
             <div className="ibox">
               <Icon name="test" />

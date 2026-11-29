@@ -3,7 +3,6 @@ export const BRAND = "StudyForge";
 export const NAV = [
   { href: "#top", label: "Home" },
   { href: "#tools", label: "Explore Tools" },
-  { href: "/pdf-studio", label: "PDF Studio" },
   { href: "#community", label: "Community" },
   { href: "#pricing", label: "Pricing" },
 ];
@@ -28,28 +27,28 @@ export const EXAMS: Exam[] = [
     key: "Class 11th",
     badge: "11",
     blurb: "Foundation concepts and NCERT-first revision",
-    tools: ["PDF Studio", "PDF to CBT", "PYQ Tests", "Community"],
+    tools: ["PDF to CBT", "PYQ Tests", "Community"],
     soon: ["Revision planner"],
   },
   {
     key: "Class 12th",
     badge: "12",
     blurb: "Boards plus entrance prep together",
-    tools: ["PDF Studio", "PDF to CBT", "PYQ Tests", "Community"],
+    tools: ["PDF to CBT", "PYQ Tests", "Community"],
     soon: ["Syllabus tracker", "Mistake notebook"],
   },
   {
     key: "JEE",
     badge: "∫",
     blurb: "Main and Advanced, mock-test heavy",
-    tools: ["PDF to CBT", "PYQ Tests", "PDF Studio", "Community"],
+    tools: ["PDF to CBT", "PYQ Tests", "Community"],
     soon: ["Formula organiser"],
   },
   {
     key: "NEET",
     badge: "🧬",
     blurb: "Biology-heavy, NCERT line by line",
-    tools: ["PDF to CBT", "PYQ Tests", "PDF Studio", "Community"],
+    tools: ["PDF to CBT", "PYQ Tests", "Community"],
     soon: ["Flashcard generator"],
   },
 ];
