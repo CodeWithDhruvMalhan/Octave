@@ -26,11 +26,11 @@ const playfair = Playfair_Display({
 export const metadata: Metadata = {
   title: "StudyForge – Study tools for JEE, NEET & board aspirants",
   description:
-    "PDF to CBT, custom PYQ tests and a safe student community. Try every tool free for 3 days.",
+    "PDF Studio, PDF to CBT, custom PYQ tests and a safe student community. Try every tool free for 3 days.",
   openGraph: {
     title: "StudyForge – Study tools for JEE, NEET & board aspirants",
     description:
-      "PDF to CBT, custom PYQ tests and a safe student community. Try every tool free for 3 days.",
+      "PDF Studio, PDF to CBT, custom PYQ tests and a safe student community. Try every tool free for 3 days.",
     type: "website",
   },
 };

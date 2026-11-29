@@ -64,14 +64,14 @@ h2 { font-weight: 600; }
   pointer-events: none;
 }
 .hdr .wrap {
-  pointer-events: auto; max-width: 1040px; padding: 0 10px 0 20px;
+  pointer-events: auto; max-width: 1120px; padding: 0 10px 0 20px;
   background: var(--card); border: 1px solid var(--bd); border-radius: 999px;
   box-shadow: 0 12px 32px -18px rgba(20, 50, 120, 0.5);
 }
 .nav { height: 58px; }
 .links a { border-radius: 999px; font-weight: 500; font-size: 0.9rem; }
 .links a:hover { color: var(--ac); background: color-mix(in srgb, var(--ac) 8%, transparent); }
-.hdr .btn { min-height: 40px; padding: 9px 18px; font-size: 0.88rem; }
+.hdr .btn { min-height: 40px; padding: 9px 18px; font-size: 0.88rem; white-space: nowrap; }
 .hdr .ico { width: 40px; height: 40px; }
 
 /* ───────── Sky hero ───────── */

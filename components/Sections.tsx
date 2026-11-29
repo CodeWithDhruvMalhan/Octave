@@ -68,6 +68,30 @@ export function Tools() {
           <p className="mut">Your notes deserve better than 150 printed slides.</p>
         </div>
         <div className="bento">
+          <div className="card w4" data-rv>
+            <div className="ibox">
+              <Icon name="file" />
+            </div>
+            <span className="pill live">Live in v1</span>
+            <span className="pill">Class 11</span>
+            <span className="pill">Class 12</span>
+            <span className="pill">JEE</span>
+            <span className="pill">NEET</span>
+            <h3>PDF Studio</h3>
+            <p className="mut">
+              Invert dark lecture slides, fit several on one sheet, and merge, split or compress PDFs. Files stay on your
+              device.
+            </p>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 18 }}>
+              <a className="btn pri" href="/pdf-studio">
+                Open PDF Studio
+              </a>
+              <a className="btn" href="/pdf-studio/notes?preset=invert">
+                Invert a PDF
+              </a>
+            </div>
+          </div>
+
           <div className="card" data-rv>
             <div className="ibox">
               <Icon name="test" />

@@ -1,6 +1,6 @@
 # StudyForge – Next.js app
 
-StudyForge is a Next.js App Router application for student study tools.
+StudyForge is a Next.js App Router application for student study tools, including PDF Studio and Exam Studio.
 
 ## Run it
 
@@ -27,18 +27,39 @@ app/
   layout.tsx        fonts (next/font), metadata, no-flash theme script
   page.tsx          page composition
   globals.css       design tokens, light/dark themes, all styles
+  pdf-studio/       PDF tools home page and one page per tool
   exam-studio/      Paper to CBT, Custom test, the test screen and results
 components/
   Header.tsx        sticky nav, theme toggle, mobile drawer          (client)
   Hero.tsx          hero, layered parallax, interactive CBT preview   (client)
   ExamSelector.tsx  Class 11 / 12 / JEE / NEET picker                 (client)
+  pdf/              browser UI for PDF Studio                         (client)
   exam/             browser UI for Exam Studio                        (client)
   Effects.tsx       scroll progress, reveal-on-scroll, card spotlight (client)
   Sections.tsx      all other sections                                (server)
   Footer.tsx, Icon.tsx
 lib/content.ts      all copy and data in one place
+lib/pdf/            colour filters, page layout and PDF writing
 lib/exam/           scanned paper reading, scoring, timing and on-device storage
 ```
+
+## PDF Studio
+
+Open `/pdf-studio`. It is open to everyone; to limit it to subscribers and trial users, call
+`requireAccess()` in `app/pdf-studio/layout.tsx` as Exam Studio does.
+
+- Clean notes: invert colours, turn dark slides white, black and white, greyscale, clear tinted or
+  shadowed backgrounds, with a before and after preview and an ink estimate. Remove pages and print
+  up to 16 slides on a sheet. Accepts PDFs and photos.
+- Merge, split, organise (reorder, rotate, copy, delete), compress, crop, page numbers,
+  PDF to JPG/PNG and JPG to PDF.
+
+Files are processed in the browser and are not uploaded. Colour changes and the stronger compression
+levels turn pages into pictures, so their text is no longer selectable. Cropping hides content but
+does not erase it. Password-protected PDFs cannot be opened.
+
+The tool list is in `lib/pdf/tools.ts`. To add a tool, create its component in
+`components/pdf/tools`, add it to that list and map it in `components/pdf/ToolView.tsx`.
 
 ## AI help for hard-to-read papers (Exam Studio)
 
