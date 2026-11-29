@@ -284,9 +284,6 @@ button.card[aria-pressed="true"] {
 }
 .pill.live { color: var(--ac2); border-color: color-mix(in srgb, var(--ac2) 55%, var(--bd)); }
 
-/* PDF Studio entry point */
-.studio-open { width: fit-content; margin-top: 16px; }
-
 /* Steps */
 .steps { counter-reset: s; }
 .steps .card::before { display: none; }

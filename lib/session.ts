@@ -14,7 +14,7 @@ export async function requireUser() {
   return session;
 }
 
-// Use at the top of any paid tool page (PDF Studio, CBT, ...).
+// Use at the top of any paid tool page (CBT, ...).
 // Lets in subscribers and users still inside the free trial.
 export async function requireAccess() {
   const session = await requireUser();
