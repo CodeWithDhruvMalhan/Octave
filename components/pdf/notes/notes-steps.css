@@ -1,0 +1,15 @@
+/* Stepper for the five notes routes: real links, same look as the old button stepper. */
+.pdf-stepper .pdf-step { position: relative; display: grid; justify-items: center; gap: 7px; padding: 5px 2px 14px; color: var(--pdf-muted); font: inherit; text-decoration: none; }
+.pdf-stepper .pdf-step:not(:last-child)::after { content: ""; position: absolute; z-index: 0; height: 2px; left: 58%; right: -42%; top: 16px; background: var(--pdf-border); }
+.pdf-stepper .pdf-step.complete:not(:last-child)::after { background: var(--pdf-primary); }
+.pdf-stepper .pdf-step > span { position: relative; z-index: 1; display: grid; place-items: center; width: 33px; height: 33px; border: 1px solid var(--pdf-border); border-radius: 50%; background: var(--pdf-bg); font-size: .78rem; font-weight: 800; }
+.pdf-stepper .pdf-step.active { color: var(--pdf-text); font-weight: 800; }
+.pdf-stepper .pdf-step.active > span, .pdf-stepper .pdf-step.complete > span { border-color: var(--pdf-primary); color: #fff; background: var(--pdf-primary); }
+.pdf-stepper .pdf-step small { max-width: 150px; color: inherit; font-size: .7rem; text-align: center; line-height: 1.3; }
+.pdf-stepper .pdf-step.locked { opacity: .5; cursor: not-allowed; }
+a.pdf-step:hover > span { border-color: var(--pdf-primary); }
+@media (max-width: 560px) {
+  .pdf-stepper .pdf-step { gap: 5px; }
+  .pdf-stepper .pdf-step small { font-size: .58rem; }
+  .pdf-stepper .pdf-step:not(:last-child)::after { top: 15px; }
+}

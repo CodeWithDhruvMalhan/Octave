@@ -1,11 +1,6 @@
-import type { Metadata } from "next";
-import NotesWorkflow from "@/components/pdf/NotesWorkflow";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Slides to Print-Ready Notes | StudyForge PDF Studio",
-  description: "Arrange lecture slides into print-ready study notes in your browser.",
-};
-
+// The old single-page workflow lived here; each step now has its own URL.
 export default function NotesWorkflowPage() {
-  return <NotesWorkflow />;
+  redirect("/pdf-studio/notes/upload");
 }
