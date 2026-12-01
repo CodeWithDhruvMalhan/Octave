@@ -48,9 +48,14 @@ lib/exam/           scanned paper reading, scoring, timing and on-device storage
 Open `/pdf-studio`. It is open to everyone; to limit it to subscribers and trial users, call
 `requireAccess()` in `app/pdf-studio/layout.tsx` as Exam Studio does.
 
-- Clean notes: invert colours, turn dark slides white, black and white, greyscale, clear tinted or
-  shadowed backgrounds, with a before and after preview and an ink estimate. Remove pages and print
-  up to 16 slides on a sheet. Accepts PDFs and photos.
+- Clean notes works in three pages:
+  1. `/pdf-studio/notes`: add, delete and order PDFs or photos. At least one is needed to continue.
+  2. `/pdf-studio/notes/pages`: remove any pages you do not need.
+  3. `/pdf-studio/notes/edit`: invert colours, turn dark slides white, black and white, greyscale,
+     clear tinted or shadowed backgrounds, put up to 16 slides on a sheet, preview and download.
+
+  The files are held by `components/pdf/notes/NotesProvider.tsx` while moving between these pages.
+  Refreshing the browser or leaving Clean notes clears them.
 - Merge, split, organise (reorder, rotate, copy, delete), compress, crop, page numbers,
   PDF to JPG/PNG and JPG to PDF.
 

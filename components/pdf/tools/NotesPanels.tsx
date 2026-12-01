@@ -1,15 +1,10 @@
 "use client";
 
-import { useState } from 'react';
 import { NEUTRAL, type FilterSettings, type InvertMode, type Tone } from '@/lib/pdf/filters';
 import { PRESETS } from '@/lib/pdf/presets';
 import { QUALITIES, type Quality } from '@/lib/pdf/export';
 import { PAPERS, PER_SHEET, type LayoutSettings, type PaperId } from '@/lib/pdf/layout';
-import { parseRanges } from '@/lib/pdf/ranges';
-import type { Source } from '@/lib/pdf/source';
-import { ACCEPT_BOTH, FileDrop, Segmented, Select, Slider, Toggle } from '@/components/pdf/controls';
-import { FileList } from '@/components/pdf/FileList';
-import { errorText, toast } from '@/components/pdf/toast';
+import { Segmented, Select, Slider, Toggle } from '@/components/pdf/controls';
 
 export function LookPanel({ presetId, filters, onPreset, onChange }: { presetId: string | null; filters: FilterSettings; onPreset: (id: string) => void; onChange: (patch: Partial<FilterSettings>) => void }) {
   const preset = PRESETS.find((p) => p.id === presetId);
@@ -113,65 +108,6 @@ export function LayoutPanel({ layout, onChange, quality, onQuality }: { layout: 
         options={QUALITIES.map((q) => ({ value: q.id, label: q.name }))}
         onChange={(id) => onQuality(QUALITIES.find((q) => q.id === id)!)}
       />
-    </>
-  );
-}
-
-export function PagesPanel({
-  sources,
-  total,
-  selected,
-  onAdd,
-  onMove,
-  onRemove,
-  onSet,
-}: {
-  sources: Source[];
-  total: number;
-  selected: number;
-  onAdd: (files: File[]) => void;
-  onMove: (from: number, to: number) => void;
-  onRemove: (id: string) => void;
-  /** page numbers count across all files in order */
-  onSet: (change: { type: 'all' | 'invert' } | { type: 'remove' | 'keep'; pages: number[] }) => void;
-}) {
-  const [text, setText] = useState('');
-  const apply = (type: 'remove' | 'keep') => {
-    try {
-      onSet({ type, pages: parseRanges(text, total).flat() });
-      setText('');
-    } catch (err) {
-      toast(errorText(err), 'error');
-    }
-  };
-  return (
-    <>
-      <p>
-        {selected} of {total} pages selected. Tick or untick pages in the strip under the preview, or type them here.
-      </p>
-      <label className="field">
-        <span>Page numbers</span>
-        <input type="text" value={text} placeholder="e.g. 1-3, 8" onChange={(e) => setText(e.target.value)} />
-      </label>
-      <div className="row">
-        <button type="button" className="xbtn small" onClick={() => apply('remove')} disabled={!text.trim()}>
-          Remove these
-        </button>
-        <button type="button" className="xbtn small" onClick={() => apply('keep')} disabled={!text.trim()}>
-          Keep only these
-        </button>
-      </div>
-      <div className="row">
-        <button type="button" className="xbtn small" onClick={() => onSet({ type: 'all' })}>
-          Select all
-        </button>
-        <button type="button" className="xbtn small" onClick={() => onSet({ type: 'invert' })}>
-          Invert selection
-        </button>
-      </div>
-      <h3>Files, in print order</h3>
-      <FileList sources={sources} onMove={onMove} onRemove={onRemove} />
-      <FileDrop compact multiple accept={ACCEPT_BOTH} title="Add files" onFiles={onAdd} />
     </>
   );
 }

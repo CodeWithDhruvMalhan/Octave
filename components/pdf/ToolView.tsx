@@ -4,7 +4,6 @@ import Compress from "@/components/pdf/tools/Compress";
 import Crop from "@/components/pdf/tools/Crop";
 import JpgToPdf from "@/components/pdf/tools/JpgToPdf";
 import Merge from "@/components/pdf/tools/Merge";
-import Notes, { type NotesOptions } from "@/components/pdf/tools/Notes";
 import Organize from "@/components/pdf/tools/Organize";
 import PageNumbers from "@/components/pdf/tools/PageNumbers";
 import PdfToJpg from "@/components/pdf/tools/PdfToJpg";
@@ -22,8 +21,6 @@ const TOOLS: Record<Exclude<ToolId, "notes">, () => React.ReactNode> = {
   "jpg-to-pdf": () => <JpgToPdf />,
 };
 
-export default function ToolView({ id, options }: { id: ToolId; options: NotesOptions }) {
-  // the key restarts Clean notes when a different shortcut is opened
-  if (id === "notes") return <Notes key={`${options.preset}-${options.tab}-${options.n}`} {...options} />;
+export default function ToolView({ id }: { id: Exclude<ToolId, "notes"> }) {
   return TOOLS[id]();
 }

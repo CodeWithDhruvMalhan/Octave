@@ -1,6 +1,7 @@
 /**
  * The list of PDF Studio tools. To add one: create a component in components/pdf/tools,
  * add an entry here, and map its id in components/pdf/ToolView.tsx.
+ * Clean notes is the exception: its three pages are in app/pdf-studio/notes.
  */
 import type { IconName } from "@/components/pdf/icons";
 
@@ -32,7 +33,7 @@ export const SHORTCUTS: { title: string; blurb: string; icon: IconName; query: s
   { title: "Black and white", blurb: "Pure black text on white", icon: "contrast", query: "preset=bw" },
   { title: "Clear background", blurb: "Remove tinted backgrounds", icon: "eraser", query: "preset=clear" },
   { title: "Several slides per page", blurb: "Up to 16 on one sheet", icon: "grid", query: "tab=layout&n=4" },
-  { title: "Remove slides", blurb: "Leave out the pages you do not need", icon: "trash", query: "tab=pages" },
+  { title: "Remove slides", blurb: "Leave out the pages you do not need", icon: "trash", query: "" },
 ];
 
 export const toolHref = (id: ToolId, query = "") => `/pdf-studio/${id}${query ? `?${query}` : ""}`;
