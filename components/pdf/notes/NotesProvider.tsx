@@ -13,7 +13,9 @@ import { pageKey } from "@/components/pdf/tools/notes-preview";
 import { QUALITIES, type PageRef, type Quality } from "@/lib/pdf/export";
 import type { FilterSettings } from "@/lib/pdf/filters";
 import { DEFAULT_LAYOUT, PER_SHEET, type LayoutSettings } from "@/lib/pdf/layout";
-import { presetById } from "@/lib/pdf/presets";
+import { findPreset, ORIGINAL, PRESETS, presetById } from "@/lib/pdf/presets";
+
+const PRESET_IDS: ReadonlySet<string> = new Set([...PRESETS.map((p) => p.id), ORIGINAL.id]);
 
 export const STEP_PATHS = {
   files: "/pdf-studio/notes",
@@ -54,7 +56,8 @@ function useNotesState() {
 
   useEffect(() => {
     const saved = readJson<Saved>("notes", START);
-    setPresetId(saved.presetId);
+    // a look from an older version keeps its saved settings and shows as "your own settings"
+    setPresetId(findPreset(saved.presetId) && PRESET_IDS.has(saved.presetId ?? "") ? saved.presetId : null);
     setFilters(saved.filters);
     setLayout({ ...DEFAULT_LAYOUT, ...saved.layout });
     setQuality(QUALITIES.find((q) => q.id === saved.quality) ?? QUALITIES[1]!);

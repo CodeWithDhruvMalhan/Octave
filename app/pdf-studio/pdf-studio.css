@@ -123,6 +123,11 @@
 .ps .presets { display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem; }
 .ps .presets button { border: 1px solid var(--bd); background: var(--bg2); border-radius: 12px; padding: 0.45rem 0.65rem; text-align: left; min-height: 42px; font-size: 0.9rem; font-weight: 600; }
 .ps .presets button[aria-pressed="true"] { border-color: var(--ac); background: color-mix(in srgb, var(--ac) 18%, var(--card)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ac) 35%, transparent); }
+.ps .presets.cards button { display: flex; flex-direction: column; gap: 0.15rem; min-height: 68px; padding: 0.6rem 0.7rem; }
+.ps .presets.cards strong { font-size: 0.92rem; font-weight: 700; }
+.ps .presets.cards span { font-size: 0.78rem; line-height: 1.3; color: var(--tx2); font-weight: 400; }
+.ps .lookline { margin: 0; }
+.ps .linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--ac); text-decoration: underline; cursor: pointer; }
 .ps .presets.wide { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 .ps .presets.wide button { display: flex; flex-direction: column; }
 .ps .presets.wide span { font-size: 0.83rem; color: var(--tx2); font-weight: 400; }

@@ -1,23 +1,31 @@
 "use client";
 
 import { NEUTRAL, type FilterSettings, type InvertMode, type Tone } from '@/lib/pdf/filters';
-import { PRESETS } from '@/lib/pdf/presets';
+import { findPreset, ORIGINAL, PRESETS } from '@/lib/pdf/presets';
 import { QUALITIES, type Quality } from '@/lib/pdf/export';
 import { PAPERS, PER_SHEET, type LayoutSettings, type PaperId } from '@/lib/pdf/layout';
 import { Segmented, Select, Slider, Toggle } from '@/components/pdf/controls';
 
 export function LookPanel({ presetId, filters, onPreset, onChange }: { presetId: string | null; filters: FilterSettings; onPreset: (id: string) => void; onChange: (patch: Partial<FilterSettings>) => void }) {
-  const preset = PRESETS.find((p) => p.id === presetId);
+  const preset = findPreset(presetId);
   return (
     <>
-      <div className="presets" role="group" aria-label="Ready-made looks">
+      <div className="presets cards" role="group" aria-label="Ready-made looks">
         {PRESETS.map((p) => (
           <button key={p.id} type="button" aria-pressed={p.id === presetId} onClick={() => onPreset(p.id)}>
-            {p.name}
+            <strong>{p.name}</strong>
+            <span>{p.hint}</span>
           </button>
         ))}
       </div>
-      <p className="muted">{preset ? preset.hint : 'Your own settings'}</p>
+      <p className="muted lookline">
+        {preset ? (preset.id === ORIGINAL.id ? 'Colours are left as they are.' : `Using “${preset.name}”.`) : 'Using your own settings.'}{' '}
+        {preset?.id !== ORIGINAL.id && (
+          <button type="button" className="linkbtn" onClick={() => onPreset(ORIGINAL.id)}>
+            No changes
+          </button>
+        )}
+      </p>
 
       <details className="xfine">
         <summary>Fine-tune</summary>
