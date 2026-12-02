@@ -1,9 +1,9 @@
 /** Turns selected pages plus filter and layout settings into a finished PDF. */
-import { PDFArray, PDFDict, PDFDocument, PDFName, StandardFonts, degrees, rgb, type PDFPage } from 'pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFName, StandardFonts, degrees, grayscale, type PDFEmbeddedPage, type PDFFont, type PDFPage } from 'pdf-lib';
 import { filterCanvas } from './filter-client';
 import { isNeutral, type FilterSettings } from './filters';
 import { canvasToBytes } from './files';
-import { chunk, fit, planSheet, type Box, type LayoutSettings } from './layout';
+import { chunk, fit, keepsOwnSize, overlayMarks, paperMarks, planSheet, roundedRectPath, type Box, type LayoutSettings, type Mark } from './layout';
 import { normalAngle } from './ops';
 import type { Source } from './source';
 
@@ -24,6 +24,41 @@ export const QUALITIES: Quality[] = [
   { id: 'standard', name: 'Standard', dpi: 160, jpeg: 0.82 },
   { id: 'sharp', name: 'Sharp print', dpi: 220, jpeg: 0.9 },
 ];
+
+export const MIN_DPI = 100;
+export const MAX_DPI = 300;
+export const DEFAULT_DPI = 200;
+
+/** A quality for any resolution between the fastest and the sharpest setting. */
+export function qualityFor(dpi: number): Quality {
+  const d = Math.min(MAX_DPI, Math.max(MIN_DPI, Math.round(dpi)));
+  return {
+    id: 'standard',
+    name: d <= 130 ? 'Fastest' : d >= 260 ? 'High quality' : 'Balanced',
+    dpi: d,
+    jpeg: Math.round((0.7 + ((d - MIN_DPI) / (MAX_DPI - MIN_DPI)) * 0.22) * 100) / 100,
+  };
+}
+
+/** Draws marks (lines, dots, boxes, text) onto a PDF page. */
+function drawMarks(page: PDFPage, marks: Mark[], font: PDFFont | null) {
+  for (const m of marks) {
+    const color = grayscale(m.gray);
+    if (m.kind === 'line') {
+      page.drawLine({ start: { x: m.x1, y: m.y1 }, end: { x: m.x2, y: m.y2 }, thickness: m.width, color });
+    } else if (m.kind === 'dot') {
+      page.drawCircle({ x: m.x, y: m.y, size: m.r, color });
+    } else if (m.kind === 'rect') {
+      if (m.radius > 0) page.drawSvgPath(roundedRectPath(m.w, m.h, m.radius), { x: m.x, y: m.y + m.h, borderColor: color, borderWidth: m.width });
+      else page.drawRectangle({ x: m.x, y: m.y, width: m.w, height: m.h, borderColor: color, borderWidth: m.width });
+    } else if (font) {
+      const width = font.widthOfTextAtSize(m.text, m.size);
+      const x = m.align === 'left' ? m.x : m.align === 'right' ? m.x - width : m.x - width / 2;
+      if (m.backdrop) page.drawRectangle({ x: x - 2, y: m.y - 2, width: width + 4, height: m.size + 3, color: grayscale(1) });
+      page.drawText(m.text, { x, y: m.y, size: m.size, font, color });
+    }
+  }
+}
 
 export interface ExportOptions {
   filters: FilterSettings;
@@ -83,19 +118,34 @@ async function drawVector(
 export async function exportPdf(pages: PageRef[], o: ExportOptions): Promise<Uint8Array> {
   if (!pages.length) throw new Error('Select at least one page to export.');
   const out = await PDFDocument.create();
-  const font = o.layout.sheetNumbers ? await out.embedFont(StandardFonts.Helvetica) : null;
+  const wantsText = o.layout.slideNumber !== 'none' || o.layout.pageNumber !== 'none' || (o.layout.notes !== 'off' && o.layout.notesTitle.trim() !== '');
+  const font = wantsText ? await out.embedFont(StandardFonts.Helvetica) : null;
   const neutral = isNeutral(o.filters);
   const vectorDocs = new Map<string, PDFDocument | null>();
   const sheets = chunk(pages, o.layout.perSheet);
   const sample = await pages[0]!.source.size(pages[0]!.page);
+  // writing guides are drawn once and reused on every sheet of the same size
+  const guides = new Map<string, PDFEmbeddedPage | null>();
   let done = 0;
 
   for (let s = 0; s < sheets.length; s++) {
     const group = sheets[s]!;
     // when keeping original paper size, every sheet follows its own page
-    const own = o.layout.perSheet === 1 && o.layout.paper === 'source';
+    const own = keepsOwnSize(o.layout);
     const plan = planSheet(o.layout, own ? await group[0]!.source.size(group[0]!.page) : sample);
     const sheet = out.addPage([plan.width, plan.height]);
+
+    if (o.layout.paperStyle !== 'blank') {
+      const key = `${plan.width}x${plan.height}`;
+      if (!guides.has(key)) {
+        const marks = paperMarks(o.layout.paperStyle, plan.width, plan.height, plan.margin);
+        const template = await PDFDocument.create();
+        drawMarks(template.addPage([plan.width, plan.height]), marks, null);
+        guides.set(key, (await out.embedPdf(template))[0] ?? null);
+      }
+      const embedded = guides.get(key);
+      if (embedded) sheet.drawPage(embedded, { x: 0, y: 0 });
+    }
 
     for (let i = 0; i < group.length; i++) {
       throwIfAborted(o.signal);
@@ -122,16 +172,9 @@ export async function exportPdf(pages: PageRef[], o: ExportOptions): Promise<Uin
         sheet.drawImage(image, { x: box.x, y: box.y, width: box.w, height: box.h });
         canvas.width = canvas.height = 0;
       }
-      if (o.layout.border) {
-        sheet.drawRectangle({ x: box.x, y: box.y, width: box.w, height: box.h, borderColor: rgb(0.55, 0.55, 0.55), borderWidth: 0.6 });
-      }
       o.onProgress?.(++done, pages.length);
     }
-    if (font) {
-      const text = `${s + 1} / ${sheets.length}`;
-      const x = (plan.width - font.widthOfTextAtSize(text, 9)) / 2;
-      sheet.drawText(text, { x, y: 7, size: 9, font, color: rgb(0.25, 0.25, 0.25) });
-    }
+    drawMarks(sheet, overlayMarks(o.layout, plan, { sheet: s, sheets: sheets.length, count: group.length }, pages.length), font);
   }
   throwIfAborted(o.signal);
   return out.save();

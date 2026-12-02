@@ -22,6 +22,20 @@ export interface FilterSettings {
   sharpen: number; // 0..100
   /** black and white cut-off. 0 = choose automatically */
   threshold: number; // 0..255
+  /** black and white stroke thickness: 0 fine, 1 standard, 2 deep */
+  inkWeight: number;
+  /** keep diagrams, photos and boxed figures as they were, instead of filtering them */
+  preserveImages: boolean;
+  /** rectangle painted pure white on every page (logo or watermark), or null */
+  wipe: WipeRegion | null;
+}
+
+/** A rectangle as fractions of the page (0..1), measured from the top-left corner. */
+export interface WipeRegion {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
 export const NEUTRAL: FilterSettings = {
@@ -35,10 +49,17 @@ export const NEUTRAL: FilterSettings = {
   textBoost: 0,
   sharpen: 0,
   threshold: 0,
+  inkWeight: 0,
+  preserveImages: false,
+  wipe: null,
 };
+
+/** Settings saved by an older version miss the newer fields; this fills them in. */
+export const withDefaults = (s: Partial<FilterSettings> | null | undefined): FilterSettings => ({ ...NEUTRAL, ...s });
 
 export function isNeutral(s: FilterSettings): boolean {
   return (
+    !s.wipe &&
     s.invert === 'off' &&
     s.tone === 'color' &&
     !s.evenLighting &&
@@ -289,14 +310,166 @@ function blackAndWhite(d: Uint8ClampedArray, threshold: number) {
   }
 }
 
+/** Makes black strokes thicker by `weight` steps (square growth), so thin pen lines print clearly. */
+export function thickenInk(d: Uint8ClampedArray, w: number, h: number, weight: number): void {
+  const r = Math.min(4, Math.max(1, Math.round(w / 900)) * Math.round(weight));
+  if (r < 1) return;
+  const n = w * h;
+  const dark = new Uint8Array(n);
+  for (let i = 0; i < n; i++) dark[i] = d[i * 4]! === 0 ? 1 : 0;
+  const wide = new Uint8Array(n);
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    for (let x = 0; x < w; x++) {
+      const from = Math.max(0, x - r);
+      const to = Math.min(w - 1, x + r);
+      for (let k = from; k <= to; k++) {
+        if (dark[row + k]) {
+          wide[row + x] = 1;
+          break;
+        }
+      }
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    for (let y = 0; y < h; y++) {
+      let hit = 0;
+      for (let k = Math.max(0, y - r); k <= Math.min(h - 1, y + r); k++) {
+        if (wide[k * w + x]) {
+          hit = 1;
+          break;
+        }
+      }
+      if (hit) {
+        const i = (y * w + x) * 4;
+        d[i] = d[i + 1] = d[i + 2] = 0;
+      }
+    }
+  }
+}
+
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * Finds figures (diagrams, photos, shaded boxes) by looking for blocks of the page that are
+ * mostly mid-tones or colour, because text and line art are almost purely dark on light.
+ * Returns pixel rectangles. A block that covers most of the page is a background, not a figure.
+ */
+export function findFigures(d: Uint8ClampedArray, w: number, h: number): Rect[] {
+  const cell = Math.max(6, Math.round(Math.max(w, h) / 110));
+  const cols = Math.ceil(w / cell);
+  const rows = Math.ceil(h / cell);
+  const flag = new Uint8Array(cols * rows);
+  for (let cy = 0; cy < rows; cy++) {
+    for (let cx = 0; cx < cols; cx++) {
+      let mid = 0;
+      let total = 0;
+      for (let y = cy * cell; y < Math.min(h, (cy + 1) * cell); y += 2) {
+        for (let x = cx * cell; x < Math.min(w, (cx + 1) * cell); x += 2) {
+          const i = (y * w + x) * 4;
+          const r = d[i]!;
+          const g = d[i + 1]!;
+          const b = d[i + 2]!;
+          const l = luma(r, g, b);
+          if ((l > 45 && l < 210) || Math.max(r, g, b) - Math.min(r, g, b) > 50) mid++;
+          total++;
+        }
+      }
+      if (total && mid / total > 0.5) flag[cy * cols + cx] = 1;
+    }
+  }
+  const seen = new Uint8Array(cols * rows);
+  const out: Rect[] = [];
+  for (let start = 0; start < flag.length; start++) {
+    if (!flag[start] || seen[start]) continue;
+    const stack = [start];
+    seen[start] = 1;
+    let count = 0;
+    let x0 = cols;
+    let y0 = rows;
+    let x1 = 0;
+    let y1 = 0;
+    while (stack.length) {
+      const k = stack.pop()!;
+      const cx = k % cols;
+      const cy = Math.floor(k / cols);
+      count++;
+      x0 = Math.min(x0, cx);
+      y0 = Math.min(y0, cy);
+      x1 = Math.max(x1, cx);
+      y1 = Math.max(y1, cy);
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = cx + dx;
+          const ny = cy + dy;
+          if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+          const nk = ny * cols + nx;
+          if (flag[nk] && !seen[nk]) {
+            seen[nk] = 1;
+            stack.push(nk);
+          }
+        }
+      }
+    }
+    const area = ((x1 - x0 + 1) * (y1 - y0 + 1)) / (cols * rows);
+    if (count >= 8 && area < 0.6) {
+      out.push({ x: x0 * cell, y: y0 * cell, w: Math.min(w, (x1 + 1) * cell) - x0 * cell, h: Math.min(h, (y1 + 1) * cell) - y0 * cell });
+    }
+  }
+  return out;
+}
+
+/** Puts the untouched pixels of each figure back, so only the surrounding text is filtered. */
+function restoreFigures(d: Uint8ClampedArray, original: Uint8ClampedArray, w: number, h: number, gray: boolean) {
+  for (const r of findFigures(original, w, h)) {
+    for (let y = r.y; y < r.y + r.h; y++) {
+      for (let x = r.x; x < r.x + r.w; x++) {
+        const i = (y * w + x) * 4;
+        if (gray) {
+          d[i] = d[i + 1] = d[i + 2] = Math.round(luma(original[i]!, original[i + 1]!, original[i + 2]!));
+        } else {
+          d[i] = original[i]!;
+          d[i + 1] = original[i + 1]!;
+          d[i + 2] = original[i + 2]!;
+        }
+      }
+    }
+  }
+}
+
+/** Paints a page-fraction rectangle pure white. */
+export function wipeRegion(d: Uint8ClampedArray, w: number, h: number, r: WipeRegion): void {
+  const x0 = Math.max(0, Math.floor(r.x * w));
+  const y0 = Math.max(0, Math.floor(r.y * h));
+  const x1 = Math.min(w, Math.ceil((r.x + r.w) * w));
+  const y1 = Math.min(h, Math.ceil((r.y + r.h) * h));
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
+      const i = (y * w + x) * 4;
+      d[i] = d[i + 1] = d[i + 2] = 255;
+    }
+  }
+}
+
 /** Modifies the pixel buffer in place. */
 export function applyFilters(d: Uint8ClampedArray, w: number, h: number, s: FilterSettings): void {
   if (isNeutral(s)) return;
+  const original = s.preserveImages ? new Uint8ClampedArray(d) : null;
   if (s.invert === 'negative') negative(d);
   else if (s.invert === 'smart' || (s.invert === 'auto' && isDarkPage(d))) smartInvert(d);
   if (s.evenLighting) evenLighting(d, w, h);
   if (s.clearBackground > 0) clearBackground(d, s.clearBackground);
   adjust(d, s);
   if (s.sharpen > 0) sharpen(d, w, h, s.sharpen);
-  if (s.tone === 'bw') blackAndWhite(d, s.threshold);
+  if (original) restoreFigures(d, original, w, h, s.tone !== 'color');
+  if (s.tone === 'bw') {
+    blackAndWhite(d, s.threshold);
+    if (s.inkWeight > 0) thickenInk(d, w, h, s.inkWeight);
+  }
+  if (s.wipe) wipeRegion(d, w, h, s.wipe);
 }

@@ -1,7 +1,7 @@
 "use client";
 
 /** Step 3: choose the look and layout, preview it and create the PDF. */
-import { useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { pdfFile } from '@/lib/pdf/files';
 import { exportPdf } from '@/lib/pdf/export';
 import { IconButton, Segmented } from '@/components/pdf/controls';
@@ -10,7 +10,10 @@ import { useJob } from '@/components/pdf/hooks';
 import { JobPanel } from '@/components/pdf/JobPanel';
 import { PageThumb } from '@/components/pdf/PageThumb';
 import { WipeCompare } from '@/components/pdf/WipeCompare';
-import { LayoutPanel, LookPanel } from '@/components/pdf/tools/NotesPanels';
+import { EnhancePanel } from '@/components/pdf/notes/EnhancePanel';
+import { RegionPicker } from '@/components/pdf/notes/RegionPicker';
+import { notesProblem, planSheet } from '@/lib/pdf/layout';
+import type { FilterSettings, WipeRegion } from '@/lib/pdf/filters';
 import { pageKey, useCompare, useInkEstimate, useSheetPreview } from '@/components/pdf/tools/notes-preview';
 import { useNotes, useStepGuard } from './NotesProvider';
 
@@ -19,10 +22,13 @@ export default function EditStep() {
   const {
     sources, loading, startOver, chosen, current, setCurrent,
     presetId, setPresetId, choosePreset, filters, setFilters,
-    layout, setLayout, quality, setQuality,
-    tab, setTab, view, setView, output, setOutput,
+    layout, setLayout, dpi, setDpi, quality,
+    view, setView, output, setOutput,
   } = useNotes();
   const job = useJob();
+  const [picking, setPicking] = useState(false);
+  const [remembered, setRemembered] = useState<WipeRegion | null>(null);
+  const [sample, setSample] = useState<{ w: number; h: number } | null>(null);
 
   const currentIndex = Math.max(0, chosen.findIndex((r) => pageKey(r.source, r.page) === current));
   const currentRef = chosen[currentIndex];
@@ -31,6 +37,35 @@ export default function EditStep() {
   const compare = useCompare(currentRef, filters, view === 'compare');
   const sheet = useSheetPreview(chosen, currentKey, filters, layout, view === 'sheet');
   const ink = useInkEstimate(chosen, filters);
+
+  // the first page's size decides whether a notes box fits, so the warning can show before the sheet preview
+  const first = chosen[0];
+  useEffect(() => {
+    if (!first) return setSample(null);
+    let alive = true;
+    first.source.size(first.page).then((size) => alive && setSample(size), () => {});
+    return () => {
+      alive = false;
+    };
+  }, [first?.source, first?.page]);
+  const notesWarning = useMemo(() => {
+    if (!sample) return null;
+    try {
+      return notesProblem(layout, planSheet(layout, sample));
+    } catch {
+      return null;
+    }
+  }, [sample, layout]);
+
+  const changeFilters = (patch: Partial<FilterSettings>) => {
+    setFilters((f) => ({ ...f, ...patch }));
+    // the preset name is worked out from the settings, so a tweak never leaves a wrong name selected
+    setPresetId(null);
+  };
+  const openPicker = () => {
+    setView('compare');
+    setPicking(true);
+  };
 
   // any change makes an earlier export out of date
   useEffect(() => job.reset(), [chosen, filters, layout, quality, output]);
@@ -129,37 +164,28 @@ export default function EditStep() {
       </section>
 
       <aside className="panel">
-        <div className="tabs" role="tablist">
-          {(['look', 'layout'] as const).map((t) => (
-            <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
-              {{ look: 'Look', layout: 'Layout' }[t]}
-            </button>
-          ))}
-        </div>
-        <div className="panel-body" role="tabpanel">
-          {tab === 'look' && (
-            <LookPanel
-              presetId={presetId}
-              filters={filters}
-              onPreset={choosePreset}
-              onChange={(patch) => {
-                setFilters((f) => ({ ...f, ...patch }));
-                // a full settings object means "reset", anything else is a custom look
-                if (Object.keys(patch).length < Object.keys(filters).length) setPresetId(null);
-              }}
-            />
-          )}
-          {tab === 'layout' && (
-            <LayoutPanel
-              layout={layout}
-              quality={quality}
-              onQuality={setQuality}
-              onChange={(patch) => {
-                setLayout((l) => ({ ...l, ...patch }));
-                setView('sheet');
-              }}
-            />
-          )}
+        <div className="panel-body">
+          <EnhancePanel
+            presetId={presetId}
+            filters={filters}
+            onPreset={choosePreset}
+            onFilters={changeFilters}
+            layout={layout}
+            onLayout={(patch) => {
+              setLayout((l) => ({ ...l, ...patch }));
+              setView('sheet');
+            }}
+            dpi={dpi}
+            onDpi={setDpi}
+            remembered={remembered}
+            onPickRegion={openPicker}
+            onWipeOn={() => (remembered ? changeFilters({ wipe: remembered }) : openPicker())}
+            onWipeOff={() => {
+              if (filters.wipe) setRemembered(filters.wipe);
+              changeFilters({ wipe: null });
+            }}
+            notesWarning={notesWarning}
+          />
         </div>
 
         <div className="export">
@@ -193,6 +219,20 @@ export default function EditStep() {
           <JobPanel job={job} label="Create PDF" onRun={run} disabled={!chosen.length || loading} offerNotes={false} />
         </div>
       </aside>
+
+      {picking && (
+        <RegionPicker
+          image={compare.pair?.before ?? null}
+          ratio={compare.pair?.ratio ?? 0.75}
+          initial={filters.wipe ?? remembered}
+          onClose={() => setPicking(false)}
+          onApply={(region) => {
+            setRemembered(region);
+            changeFilters({ wipe: region });
+            setPicking(false);
+          }}
+        />
+      )}
     </div>
   );
 }
