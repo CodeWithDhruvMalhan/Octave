@@ -7,8 +7,6 @@ import { assemblePaper, buildRegions, type Detection, type Marker, type PageLayo
 import { applyAnswer, usesNumberLabels } from './keys';
 import { AiUnavailable, readPagesWithAi } from './ai/client';
 import { applyAi, needsAi } from './ai/merge';
-import { readStructure, type TPage } from './reader/structure';
-import type { KeyEntry } from './detect/key';
 import type { Paper, Question } from './types';
 
 /** longer side of a stored page, which makes an upright A4 page about 1500 wide */
@@ -29,54 +27,16 @@ function rotate(canvas: HTMLCanvasElement, degrees: number): HTMLCanvasElement {
 
 const release = (c: HTMLCanvasElement) => void (c.width = c.height = 0);
 
-export interface ReadResult {
-  images: Blob[];
-  detection: Detection;
-  ai: 'not needed' | 'used' | 'unavailable';
-  /** how the structure was found: from the text inside the PDF, or from the page pictures */
-  reader: 'text' | 'picture';
-  notes: string[];
-}
-
-export interface ReadOptions {
-  /** the last this many files are the answer key or solutions, not part of the paper */
-  keyFileCount?: number;
-  /** read every page with the AI (the student's own key), even when the PDF has text. Best for scans and heavy maths */
-  aiEveryPage?: boolean;
-}
-
-/** Text of every page, or null when any page has no usable text (a scan or a photo). */
-async function readText(sources: PaperFile[], signal: AbortSignal): Promise<TPage[] | null> {
-  const pages: TPage[] = [];
-  for (const source of sources) {
-    if (!source.text) return null;
-    for (let page = 0; page < source.pageCount; page++) {
-      throwIfAborted(signal);
-      const t = await source.text(page, PAGE_SIDE);
-      if (!t) return null;
-      pages.push(t);
-    }
-  }
-  return pages;
-}
-
 export async function readPaper(
   files: File[],
   onProgress: (done: number, total: number) => void,
   signal: AbortSignal,
-  options: ReadOptions = {},
-): Promise<ReadResult> {
+): Promise<{ images: Blob[]; detection: Detection; ai: 'not needed' | 'used' | 'unavailable' }> {
   const sources: PaperFile[] = [];
   try {
     for (const file of files) sources.push(await openPaperFile(file));
     const total = sources.reduce((n, s) => n + s.pageCount, 0);
     if (total > MAX_PAGES) throw new Error(`This paper has ${total} pages. The limit is ${MAX_PAGES}, so split it first with the Split PDF tool in PDF Studio.`);
-    const keySources = Math.min(options.keyFileCount ?? 0, sources.length - 1);
-    const keyFrom = sources.slice(0, sources.length - keySources).reduce((n, s) => n + s.pageCount, 0);
-
-    // 1. The text inside a digital PDF says exactly what each question is, so it is read first.
-    const text = await readText(sources, signal);
-    const fromText = text ? readStructure(text, keySources ? { keyFromPage: keyFrom } : {}) : null;
     const images: Blob[] = [];
     const analyses: PageAnalysis[] = [];
     onProgress(0, total);
@@ -84,66 +44,34 @@ export async function readPaper(
       for (let page = 0; page < source.pageCount; page++) {
         throwIfAborted(signal);
         let canvas = await source.render(page, PAGE_SIDE);
-        if (!fromText) {
-          const { angle = 0 } = await runOnCanvas('skew', canvas);
-          if (Math.abs(angle) >= 0.2) {
-            const straight = rotate(canvas, -angle);
-            release(canvas);
-            canvas = straight;
-          }
-          analyses.push((await runOnCanvas('analyze', canvas)).analysis!);
+        const { angle = 0 } = await runOnCanvas('skew', canvas);
+        if (Math.abs(angle) >= 0.2) {
+          const straight = rotate(canvas, -angle);
+          release(canvas);
+          canvas = straight;
         }
+        analyses.push((await runOnCanvas('analyze', canvas)).analysis!);
         images.push(await canvasToBlob(canvas));
         release(canvas);
         onProgress(images.length, total);
       }
     }
     throwIfAborted(signal);
-    if (fromText && fromText.confidence === 'high' && !options.aiEveryPage) {
-      return { images, detection: fromText.detection, ai: 'not needed', reader: 'text', notes: fromText.notes };
-    }
-
-    // 2. A scan, a photo, or a text paper whose numbering looked wrong: read the page pictures, then ask the
-    // AI (the student's own key) only when that still looks wrong.
-    let imageAnalyses = analyses;
-    if (!analyses.length) {
-      // the text reader was unsure, so the pictures were not analysed yet
-      for (let i = 0; i < images.length; i++) {
-        throwIfAborted(signal);
-        const bitmap = await createImageBitmap(images[i]!);
-        const canvas = newCanvas(bitmap.width, bitmap.height);
-        canvas.getContext('2d', { willReadFrequently: true })!.drawImage(bitmap, 0, 0);
-        bitmap.close();
-        analyses.push((await runOnCanvas('analyze', canvas)).analysis!);
-        release(canvas);
-      }
-      imageAnalyses = analyses;
-    }
-    const local = assembleWithKeyFiles(imageAnalyses, keySources ? keyFrom : Infinity);
-    if (!options.aiEveryPage && !needsAi(local)) return { images, detection: local, ai: 'not needed', reader: 'picture', notes: [] };
+    const local = assemblePaper(analyses);
+    // The on-device reader is tried first. Only a paper whose numbering or answer key looks wrong is sent to
+    // the AI service, which keeps clean papers private and fast, and keeps the cost down.
+    if (!needsAi(local)) return { images, detection: local, ai: 'not needed' };
     try {
       const pages = await readPagesWithAi(images, signal, onProgress);
-      return { images, detection: applyAi(local, pages), ai: 'used', reader: 'picture', notes: [] };
+      return { images, detection: applyAi(local, pages), ai: 'used' };
     } catch (error) {
       // a cancelled job stays cancelled; any other failure keeps the on-device result
       if (!(error instanceof AiUnavailable)) throw error;
-      return { images, detection: local, ai: 'unavailable', reader: 'picture', notes: [] };
+      return { images, detection: local, ai: 'unavailable' };
     }
   } finally {
     sources.forEach((s) => s.destroy());
   }
-}
-
-/** Pages from `keyFrom` on come from the answer file: their text is the key and they hold no questions. */
-function assembleWithKeyFiles(analyses: PageAnalysis[], keyFrom: number): Detection {
-  if (!Number.isFinite(keyFrom)) return assemblePaper(analyses);
-  const detection = assemblePaper(analyses.slice(0, keyFrom));
-  const rest = analyses.slice(keyFrom);
-  for (const a of rest) {
-    detection.pages.push({ w: a.w, h: a.h, splits: [], top: a.top, bottom: a.bottom, role: 'key' });
-    for (const e of a.key as KeyEntry[]) if (!detection.key.has(e.num) || (e.sure && !detection.key.get(e.num)!.sure)) detection.key.set(e.num, e);
-  }
-  return detection;
 }
 
 interface Box {
@@ -265,8 +193,7 @@ export async function cutQuestions(
  */
 export function buildQuestions(paper: Paper, markers: Marker[], key: Detection['key'], crops: Map<string, Crop>): Pick<Paper, 'questions' | 'labels'> {
   const before = new Map(paper.questions.map((q) => [q.id, q]));
-  const read = markers.find((m) => m.meta)?.meta;
-  const digits = paper.questions.length ? paper.labels === 'numbers' : read ? read.labels === 'numbers' : usesNumberLabels([...key.values()].map((e) => e.answer));
+  const digits = paper.questions.length ? paper.labels === 'numbers' : usesNumberLabels([...key.values()].map((e) => e.answer));
   // a number printed twice (a new section) cannot take its answer from the key
   const seen = new Set<number>();
   const questions: Question[] = [];
@@ -278,15 +205,6 @@ export function buildQuestions(paper: Paper, markers: Marker[], key: Detection['
     seen.add(marker.num);
     if (old) {
       questions.push({ ...old, ...crop, num: marker.num });
-      continue;
-    }
-    const meta = marker.meta;
-    if (meta) {
-      // the reader worked out the kind of question from the question itself; the key only fills in the answer
-      let question: Question = { id: marker.id, num: marker.num, section: meta.section, type: meta.type, options: meta.options, answer: [], ...crop };
-      if (meta.answer) question = applyAnswer(question, meta.answer, digits);
-      if (meta.text) question = { ...question, text: meta.text };
-      questions.push({ ...question, unsure: !meta.sure || undefined });
       continue;
     }
     let question: Question = { id: marker.id, num: marker.num, section: '', type: 'single', options: 4, answer: [], ...crop };

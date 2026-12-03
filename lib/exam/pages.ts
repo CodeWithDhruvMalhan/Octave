@@ -1,14 +1,10 @@
 /** Opens an uploaded PDF or photo and draws its pages on canvases. */
 import { isImage, isPdf, newCanvas } from "./files";
-import { pageText } from "./reader/pdf-text";
-import type { TLine } from "./reader/structure";
 
 export interface PaperFile {
   pageCount: number;
   /** Draws a page so that its longer side is about `longSide` pixels. */
   render(page: number, longSide: number): Promise<HTMLCanvasElement>;
-  /** The text layer of a page at the same scale as `render`, or null for pictures and scans without text. */
-  text?(page: number, longSide: number): Promise<{ w: number; h: number; lines: TLine[] } | null>;
   destroy(): void;
 }
 
@@ -43,12 +39,6 @@ async function openPdf(file: File): Promise<PaperFile> {
       await page.render({ canvasContext: context, viewport, intent: "print" }).promise;
       page.cleanup();
       return canvas;
-    },
-    async text(index, longSide) {
-      const page = await document.getPage(index + 1);
-      const result = await pageText(page, longSide);
-      page.cleanup();
-      return result;
     },
     destroy: () => void task.destroy(),
   };

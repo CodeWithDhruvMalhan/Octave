@@ -53,10 +53,6 @@ export function applyAi(local: Detection, ai: AiPage[]): Detection {
         y: Math.max(0, Math.round((q.y / 1000) * layout.h - layout.h * 0.005)),
         type: 'question',
         num: q.num,
-        // the AI classified the question itself; without a type the old default (checked by the student) applies
-        ...(q.type
-          ? { meta: { type: q.type, options: q.options ?? 4, labels: 'letters' as const, section: q.section ?? '', sure: true, ...(q.answer ? { answer: [q.answer] } : {}), ...(q.text ? { text: q.text } : {}) } }
-          : {}),
       });
     }
   });

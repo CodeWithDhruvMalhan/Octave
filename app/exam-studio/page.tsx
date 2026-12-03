@@ -1,5 +1,6 @@
-import PaperHome from "@/components/exam/PaperHome";
+import Runner from "@/components/exam/Runner";
 
-export default function Page() {
-  return <PaperHome />;
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return <Runner key={id} id={id} />;
 }

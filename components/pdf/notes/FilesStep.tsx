@@ -1,26 +1,29 @@
 "use client";
 
-/** Step 1: add, delete and order the files. At least one is needed to go on. */
+/** Step 1: add and delete files. At least one is needed to go on. */
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { ACCEPT_BOTH, FileDrop, ToolPage } from "@/components/pdf/controls";
+import { ACCEPT_BOTH, FileDrop } from "@/components/pdf/controls";
 import { FileList } from "@/components/pdf/FileList";
-import { presetById } from "@/lib/pdf/presets";
+import { matchPreset } from "@/lib/pdf/presets";
 import { STEP_PATHS, useNotes, type NotesOptions } from "./NotesProvider";
 
-export default function FilesStep({ preset, tab, n }: NotesOptions) {
+export default function FilesStep({ preset, layout, n }: NotesOptions) {
   const router = useRouter();
-  const { sources, loading, add, remove, move, startOver, all, presetId, ready, applyOptions } = useNotes();
+  const { sources, loading, add, remove, startOver, all, filters, ready, applyOptions } = useNotes();
 
   useEffect(() => {
-    if (ready) applyOptions({ preset, tab, n });
-  }, [ready, preset, tab, n, applyOptions]);
+    if (ready) applyOptions({ preset, layout, n });
+  }, [ready, preset, layout, n, applyOptions]);
+
+  const look = matchPreset(filters);
 
   return (
-    <ToolPage title="Choose your PDFs" blurb="Add the files you want to clean, in the order they should print. You need at least one to continue.">
+    <div className="page narrow">
+      <p className="lead">Add the PDFs or photos you want to clean. Your files stay on this device and are never uploaded.</p>
       {sources.length > 0 ? (
         <>
-          <FileList sources={sources} onMove={move} onRemove={remove} />
+          <FileList sources={sources} onRemove={remove} />
           <div className="row">
             <FileDrop compact multiple accept={ACCEPT_BOTH} title="Add another PDF" onFiles={add} />
             {sources.length > 1 && (
@@ -31,19 +34,25 @@ export default function FilesStep({ preset, tab, n }: NotesOptions) {
           </div>
         </>
       ) : (
-        !loading && <FileDrop multiple accept={ACCEPT_BOTH} title="Choose PDFs" hint="or drop files here. Photos of pages work too. Nothing is uploaded." onFiles={add} />
+        !loading && <FileDrop multiple accept={ACCEPT_BOTH} title="Choose PDFs" hint="or drop files here. Photos of pages work too." onFiles={add} />
       )}
       {loading && <p role="status">Opening your files…</p>}
-      {preset && presetId && <p className="muted">Look selected: {presetById(presetId).name}. You can change it in the last step.</p>}
+      {preset && look && <p className="muted">Preset selected: {look.name}. You can change it in the Enhance step.</p>}
 
       <div className="nbar">
         <p aria-live="polite">
           {sources.length ? `${sources.length} ${sources.length === 1 ? "file" : "files"}, ${all.length} ${all.length === 1 ? "page" : "pages"}` : "No files added yet"}
         </p>
-        <button type="button" className="xbtn primary big" disabled={!sources.length || loading} onClick={() => router.push(STEP_PATHS.pages)}>
-          Next: remove pages
+        <button
+          type="button"
+          className="xbtn primary big"
+          disabled={!sources.length || loading}
+          // there is nothing to re-order with a single file
+          onClick={() => router.push(sources.length > 1 ? STEP_PATHS.order : STEP_PATHS.pages)}
+        >
+          {sources.length > 1 ? "Next: re-order" : "Next: choose pages"}
         </button>
       </div>
-    </ToolPage>
+    </div>
   );
 }

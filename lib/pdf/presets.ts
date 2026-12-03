@@ -1,65 +1,51 @@
 import { NEUTRAL, type FilterSettings } from './filters';
 
+/** The settings a preset decides. Ink weight, kept pictures and covered areas stay as the student set them. */
+const OWNED = ['invert', 'clearBackground', 'tone', 'flipDarkBoxes', 'evenLighting', 'darkenText', 'sharpen', 'brightness', 'contrast'] as const;
+
 export interface Preset {
-  id: string;
+  id: 'color' | 'gray' | 'bw' | 'bright' | 'inksaver' | 'scan';
   name: string;
   hint: string;
   settings: FilterSettings;
 }
 
-const make = (id: string, name: string, hint: string, patch: Partial<FilterSettings>): Preset => ({
+const make = (id: Preset['id'], name: string, hint: string, patch: Partial<FilterSettings>): Preset => ({
   id,
   name,
   hint,
   settings: { ...NEUTRAL, ...patch },
 });
 
-/**
- * The ready-made looks shown at the top of the Enhance page. Six clear choices.
- * The first three are the ones students know from other notes tools (Color, Grayscale,
- * Black & White); the other three are made for dark lecture slides, question papers and scans.
- * Everything else stays reachable through the switches below the presets.
- */
+/** Kept short on purpose: six choices a student can tell apart at a glance. */
 export const PRESETS: Preset[] = [
-  make('color', 'Color', 'Original ink', {}),
-  make('gray', 'Grayscale', 'Smooth tones', { invert: 'auto', tone: 'gray', clearBackground: 55, brightness: 6, textBoost: 15 }),
-  make('bw', 'Black & White', 'High contrast', { invert: 'auto', tone: 'bw' }),
-  make('lecture', 'Dark to white', 'Dark slides turn white, colours stay', { invert: 'auto', clearBackground: 35, textBoost: 20 }),
-  make('paper', 'Question paper', 'Clean text, diagrams left as they are', { invert: 'auto', clearBackground: 40, textBoost: 20, preserveImages: true }),
-  make('scan', 'Scan or photo', 'Evens out shadows on scans and photos', { evenLighting: true, tone: 'gray', contrast: 22, clearBackground: 30, sharpen: 25, textBoost: 25 }),
+  make('color', 'Colour', 'Original ink', {}),
+  make('gray', 'Greyscale', 'Smooth tones', { invert: 'dark', clearBackground: true, tone: 'gray' }),
+  make('bw', 'Black and white', 'High contrast', { invert: 'dark', clearBackground: true, tone: 'bw' }),
+  make('bright', 'Bright slides', 'White paper, colours kept', { invert: 'dark', clearBackground: true, darkenText: 15 }),
+  make('inksaver', 'Ink saver', 'Lightest print', { invert: 'dark', clearBackground: true, tone: 'gray', flipDarkBoxes: true, darkenText: -20 }),
+  make('scan', 'Scan or photo', 'Removes shadows', { evenLighting: true, clearBackground: true, tone: 'gray', darkenText: 20, sharpen: 30, contrast: 10 }),
 ];
 
-/** "No changes" is the same as the Color preset. Kept as a name so older code and links still work. */
-export const ORIGINAL: Preset = PRESETS[0]!;
+export const DEFAULT_PRESET: Preset['id'] = 'bright';
 
-/** Looks that existed in earlier versions, so saved settings and old links keep working. */
-const LEGACY: Record<string, string> = {
-  original: 'color',
-  invert: 'lecture',
-  clear: 'lecture',
-  inksaver: 'gray',
-  blackboard: 'lecture',
-  whiteboard: 'lecture',
-  code: 'lecture',
-  textbook: 'scan',
-  handwritten: 'scan',
-  photo: 'scan',
-  faint: 'scan',
-};
+export const presetById = (id: string | undefined): Preset =>
+  PRESETS.find((p) => p.id === id) ?? PRESETS.find((p) => p.id === DEFAULT_PRESET)!;
 
-export const findPreset = (id: string | null | undefined): Preset | undefined => {
-  if (!id) return undefined;
-  return PRESETS.find((p) => p.id === id) ?? PRESETS.find((p) => p.id === LEGACY[id]);
-};
+/** Switches to a preset and keeps the student's own extras. */
+export function withPreset(current: FilterSettings, id: string): FilterSettings {
+  const next = { ...current };
+  const from = presetById(id).settings;
+  for (const key of OWNED) Object.assign(next, { [key]: from[key] });
+  return next;
+}
 
-export const presetById = (id: string | undefined): Preset => findPreset(id) ?? PRESETS[3]!;
+/** The preset that matches the settings, or null when the student has changed something. */
+export const matchPreset = (s: FilterSettings): Preset | null => PRESETS.find((p) => OWNED.every((key) => p.settings[key] === s[key])) ?? null;
 
-/**
- * Which preset a set of settings still matches, ignoring the logo region (which is a per-document
- * choice, not part of a look). Returns null when the student has changed something.
- */
-export function matchPreset(s: FilterSettings): Preset | null {
-  const strip = (f: FilterSettings) => JSON.stringify({ ...f, wipe: null, inkWeight: f.tone === 'bw' ? f.inkWeight : 0 });
-  const key = strip(s);
-  return PRESETS.find((p) => strip(p.settings) === key) ?? null;
+/** Settings asked for by a link such as /pdf-studio/notes?preset=bw. Older names still work. */
+export function filtersFromLink(current: FilterSettings, name: string): FilterSettings {
+  if (name === 'invert') return { ...withPreset(current, 'color'), invert: 'all' };
+  const old: Record<string, Preset['id']> = { lecture: 'bright', clear: 'bright', original: 'color', photo: 'scan', textbook: 'scan' };
+  return withPreset(current, old[name] ?? name);
 }

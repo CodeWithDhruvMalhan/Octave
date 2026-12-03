@@ -114,7 +114,6 @@ export function SetupFields({ config, onChange, numeric, multiple }: { config: E
   const mark = (patch: Partial<Marking>) => onChange({ ...config, marking: { ...config.marking, ...patch } });
   const same = (a: ExamConfig) => a.minutes === config.minutes && JSON.stringify(a.marking) === JSON.stringify(config.marking);
   const reading = config.readingMinutes > 0;
-  const stay = config.stayAlertMinutes ?? 0;
   // JEE and NEET share their numbers, so remember which one was chosen
   const [picked, setPicked] = useState('');
   const active = PRESETS.find((p) => p.id === picked && same(p.config)) ?? PRESETS.find((p) => same(p.config));
@@ -132,7 +131,7 @@ export function SetupFields({ config, onChange, numeric, multiple }: { config: E
                 aria-pressed={active?.id === p.id}
                 onClick={() => {
                   setPicked(p.id);
-                  onChange({ ...p.config, readingMinutes: config.readingMinutes, stayAlertMinutes: config.stayAlertMinutes });
+                  onChange({ ...p.config, readingMinutes: config.readingMinutes });
                 }}
               >
                 <strong>{p.name}</strong>
@@ -155,19 +154,6 @@ export function SetupFields({ config, onChange, numeric, multiple }: { config: E
             <div className="row">
               {[10, 15, 20].map((m) => (
                 <button key={m} type="button" className="xbtn small" aria-pressed={config.readingMinutes === m} onClick={() => onChange({ ...config, readingMinutes: m })}>
-                  {m} min
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        <Toggle label="Alert me if I stay too long on one question" checked={stay > 0} onChange={(on) => onChange({ ...config, stayAlertMinutes: on ? 3 : 0 })} />
-        {stay > 0 && (
-          <div className="pair">
-            <Num label="Alert after (minutes on one question)" value={stay} min={1} max={30} onChange={(stayAlertMinutes) => onChange({ ...config, stayAlertMinutes })} />
-            <div className="row">
-              {[2, 3, 5].map((m) => (
-                <button key={m} type="button" className="xbtn small" aria-pressed={stay === m} onClick={() => onChange({ ...config, stayAlertMinutes: m })}>
                   {m} min
                 </button>
               ))}

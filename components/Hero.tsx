@@ -152,7 +152,7 @@ export default function Hero() {
             Everything you need to study smarter, practise better and stay ahead, all in one powerful student toolkit.
           </p>
           <div className="cta-row">
-            <Link className="btn pri lg" href="/login">
+            <Link className="btn pri lg" href="/login?mode=signup">
               Start Your 3-Day Free Trial
             </Link>
             <a className="btn lg" href="#tools">

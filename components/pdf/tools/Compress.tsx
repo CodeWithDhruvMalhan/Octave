@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useIncomingFiles } from '@/components/pdf/handoff';
 import { formatBytes, pdfFile } from '@/lib/pdf/files';
 import { NEUTRAL } from '@/lib/pdf/filters';
-import { exportPdf, throwIfAborted, type Quality } from '@/lib/pdf/export';
+import { exportPdf, throwIfAborted } from '@/lib/pdf/export';
 import { DEFAULT_LAYOUT } from '@/lib/pdf/layout';
 import { loadPdf } from '@/lib/pdf/ops';
 import { openSource, type Source } from '@/lib/pdf/source';
@@ -26,10 +26,10 @@ async function compressOne(source: Source, level: Level, signal: AbortSignal, on
     const doc = await loadPdf(await source.file.arrayBuffer(), source.name);
     return doc.save({ useObjectStreams: true });
   }
-  const quality: Quality = level === 'balanced' ? { id: 'standard', name: '', dpi: 120, jpeg: 0.68 } : { id: 'draft', name: '', dpi: 90, jpeg: 0.5 };
+  const quality = level === 'balanced' ? { dpi: 120, jpeg: 0.68 } : { dpi: 90, jpeg: 0.5 };
   // presenting each page as a picture makes the exporter rasterise it at the chosen quality
   const pages = Array.from({ length: source.pageCount }, (_, page) => ({ source: { ...source, kind: 'image' as const }, page }));
-  return exportPdf(pages, { filters: NEUTRAL, layout: DEFAULT_LAYOUT, quality, signal, onProgress: onPage });
+  return exportPdf(pages, { filters: NEUTRAL, layout: DEFAULT_LAYOUT, dpi: quality.dpi, small: { jpeg: quality.jpeg }, signal, onProgress: onPage });
 }
 
 export default function Compress() {

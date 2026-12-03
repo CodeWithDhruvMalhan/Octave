@@ -143,3 +143,14 @@
 @media (prefers-reduced-motion: reduce) {
   .onboarding-progress span, .onboarding-option { transition: none; }
 }
+
+/* Password show/hide, hints */
+.au-pw { position: relative; }
+.au-pw input { padding-right: 64px; }
+.au-eye {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: 0;
+  color: var(--ac); font: inherit; font-size: 0.82rem; font-weight: 700; padding: 8px 10px; cursor: pointer; border-radius: 8px;
+}
+.au-eye:focus-visible { outline: 3px solid var(--ac); }
+.au-hint { margin-top: 6px; font-size: 0.8rem; color: var(--tx2); }
+.au-google { display: inline-flex; align-items: center; justify-content: center; gap: 10px; }

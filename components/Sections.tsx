@@ -195,7 +195,7 @@ export function Trial() {
               <li key={p}>{p}</li>
             ))}
           </ul>
-          <Link className="btn pri lg" href="/login">
+          <Link className="btn pri lg" href="/login?mode=signup">
             Start My Free Trial
           </Link>
         </div>
@@ -255,7 +255,7 @@ export function FinalCta() {
         <div className="box" data-rv>
           <h2>Practise like it’s exam day.</h2>
           <p>One less thing to worry about during preparation.</p>
-          <Link className="btn lg" href="/login">
+          <Link className="btn lg" href="/login?mode=signup">
             Start Your 3-Day Free Trial
           </Link>
         </div>

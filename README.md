@@ -39,7 +39,7 @@ components/
   Sections.tsx      all other sections                                (server)
   Footer.tsx, Icon.tsx
 lib/content.ts      all copy and data in one place
-lib/pdf/            colour filters (filters.ts), presets, page layout and drawing marks (layout.ts), PDF writing (export.ts)
+lib/pdf/            colour filters, page layout and PDF writing
 lib/exam/           scanned paper reading, scoring, timing and on-device storage
 ```
 
@@ -51,13 +51,8 @@ Open `/pdf-studio`. It is open to everyone; to limit it to subscribers and trial
 - Clean notes works in three pages:
   1. `/pdf-studio/notes`: add, delete and order PDFs or photos. At least one is needed to continue.
   2. `/pdf-studio/notes/pages`: remove any pages you do not need.
-  3. `/pdf-studio/notes/edit` (Enhance): one scrolling column of settings with a live before/after and
-     printed-sheet preview. From top to bottom: six presets (Color, Grayscale, Black & White, Dark to white,
-     Question paper, Scan or photo); switches for invert, clear background, grayscale and black & white
-     (with ink weight); Preserve Diagrams & Question Boxes; Remove logo / watermark (drag a region, it is
-     painted white on every page); paper style (blank, dot grid, squared, narrow or wide ruled); slide layout
-     (Simple templates or Advanced rows x columns, orientation, paper); slide alignment; notes box; page
-     margin; separation of slides; slide and page numbers; quality vs time (100 to 300 DPI).
+  3. `/pdf-studio/notes/edit`: invert colours, turn dark slides white, black and white, greyscale,
+     clear tinted or shadowed backgrounds, put up to 16 slides on a sheet, preview and download.
 
   The files are held by `components/pdf/notes/NotesProvider.tsx` while moving between these pages.
   Refreshing the browser or leaving Clean notes clears them.

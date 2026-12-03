@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "test": "node --experimental-strip-types --import ./lib/exam/test-loader.mjs --test lib/exam/exam.test.mjs lib/pdf/pdf.test.mjs lib/exam/reader/structure.test.mjs"
+    "test": "node --experimental-strip-types --import ./lib/exam/test-loader.mjs --test lib/exam/exam.test.mjs lib/pdf/pdf.test.mjs"
   },
   "dependencies": {
     "@neon/config": "^1.14.8",

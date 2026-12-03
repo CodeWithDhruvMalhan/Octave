@@ -9,93 +9,118 @@ export const PAPERS: Record<Exclude<PaperId, 'source'>, { name: string; w: numbe
   legal: { name: 'Legal', w: 612, h: 1008 },
 };
 
-export const PER_SHEET = [1, 2, 3, 4, 6, 8, 9, 12, 16] as const;
-
-export type PaperStyle = 'blank' | 'dots' | 'squared' | 'narrow' | 'wide';
+export type Orientation = 'auto' | 'portrait' | 'landscape';
+export type AlignV = 'top' | 'center' | 'bottom';
+export type AlignH = 'left' | 'center' | 'right';
+export type NotesBox = 'off' | 'sharp' | 'rounded';
 export type Separation = 'none' | 'lines' | 'sharp' | 'rounded';
-export type NotesStyle = 'off' | 'sharp' | 'rounded';
-export type SlideNumberFormat = 'none' | 'n' | 'of' | 'slide' | 'hash';
-export type PageNumberFormat = 'none' | 'n' | 'of';
-export type PageNumberPosition = 'bottom-center' | 'bottom-left' | 'bottom-right' | 'top-center' | 'top-left' | 'top-right';
+export type SlideNumber = 'none' | 'plain' | 'of' | 'word' | 'hash';
+export type PageNumber = 'none' | 'plain' | 'of';
+export type PagePosition = `${'top' | 'bottom'}-${AlignH}`;
+export type PaperStyle = 'blank' | 'dots' | 'squared' | 'narrow' | 'wide';
 
 export interface LayoutSettings {
-  /** slides on each sheet. In a fixed grid this always equals rows x cols */
-  perSheet: number;
-  /** fixed grid. 0 for both lets the best fit be chosen */
   rows: number;
   cols: number;
+  /** "source" keeps each page its own size (only with one slide and no notes) */
   paper: PaperId;
-  paperStyle: PaperStyle;
-  orientation: 'auto' | 'portrait' | 'landscape';
-  /** where the block of slides sits on the sheet */
-  alignV: 'top' | 'center' | 'bottom';
-  alignH: 'left' | 'center' | 'right';
-  /** a box for handwriting in the space the slides leave over */
-  notes: NotesStyle;
-  notesTitle: string;
+  orientation: Orientation;
   marginMm: number;
   gapMm: number;
-  separation: Separation;
   order: 'across' | 'down';
-  slideNumber: SlideNumberFormat;
-  pageNumber: PageNumberFormat;
-  pageNumberStart: number;
-  pageNumberPosition: PageNumberPosition;
+  alignV: AlignV;
+  alignH: AlignH;
+  notes: NotesBox;
+  notesTitle: string;
+  separation: Separation;
+  slideNumber: SlideNumber;
+  pageNumber: PageNumber;
+  pageStart: number;
+  pagePosition: PagePosition;
+  paperStyle: PaperStyle;
 }
 
 export const DEFAULT_LAYOUT: LayoutSettings = {
-  perSheet: 1,
-  rows: 0,
-  cols: 0,
+  rows: 1,
+  cols: 1,
   paper: 'source',
-  paperStyle: 'blank',
   orientation: 'auto',
+  marginMm: 7,
+  gapMm: 3,
+  order: 'across',
   alignV: 'center',
   alignH: 'center',
   notes: 'off',
   notesTitle: 'Notes',
-  marginMm: 7,
-  gapMm: 3,
-  separation: 'none',
-  order: 'across',
+  separation: 'sharp',
   slideNumber: 'none',
   pageNumber: 'none',
-  pageNumberStart: 1,
-  pageNumberPosition: 'bottom-center',
+  pageStart: 1,
+  pagePosition: 'bottom-center',
+  paperStyle: 'blank',
 };
 
-/** Layouts saved by an older version used `border` and `sheetNumbers`; this converts them. */
-export function migrateLayout(saved: Record<string, unknown> | null | undefined): LayoutSettings {
-  const old = (saved ?? {}) as Partial<LayoutSettings> & { border?: boolean; sheetNumbers?: boolean };
-  const { border, sheetNumbers, ...rest } = old;
-  const layout: LayoutSettings = { ...DEFAULT_LAYOUT, ...rest };
-  if (rest.separation === undefined && border) layout.separation = 'sharp';
-  if (rest.pageNumber === undefined && sheetNumbers) layout.pageNumber = 'of';
-  return layout;
-}
+export const perSheet = (l: LayoutSettings) => l.rows * l.cols;
 
-/** Ready-made arrangements for the Simple mode picker. */
-export interface LayoutTemplate {
+/** True when each output page is simply the original page at its own size. */
+export const keepsOwnSize = (l: LayoutSettings) => perSheet(l) === 1 && l.paper === 'source' && l.notes === 'off';
+
+export interface LayoutChoice {
   id: string;
-  label: string;
-  rows: number;
-  cols: number;
-  notes: boolean;
-  popular: boolean;
+  count: number;
+  name: string;
+  popular?: boolean;
+  patch: Partial<LayoutSettings> & { rows: number; cols: number };
 }
 
-export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
-  { id: '1', label: '1 slide', rows: 1, cols: 1, notes: false, popular: true },
-  { id: '2', label: '2 slides', rows: 2, cols: 1, notes: false, popular: true },
-  { id: '3n', label: '3 slides and notes', rows: 3, cols: 1, notes: true, popular: true },
-  { id: '3', label: '3 slides', rows: 3, cols: 1, notes: false, popular: false },
-  { id: '4n', label: '4 slides and notes', rows: 4, cols: 1, notes: true, popular: true },
-  { id: '4', label: '4 slides', rows: 2, cols: 2, notes: false, popular: true },
-  { id: '6', label: '6 slides', rows: 3, cols: 2, notes: false, popular: false },
-  { id: '8', label: '8 slides', rows: 4, cols: 2, notes: false, popular: false },
-  { id: '9', label: '9 slides', rows: 3, cols: 3, notes: false, popular: false },
-  { id: '16', label: '16 slides', rows: 4, cols: 4, notes: false, popular: false },
+const stack = (count: number, name: string, popular = false): LayoutChoice => ({
+  id: `${count}-stack`,
+  count,
+  name,
+  popular,
+  patch: { rows: count, cols: 1, orientation: 'portrait' },
+});
+const noted = (count: number, name: string, popular = false): LayoutChoice => ({
+  id: `${count}-notes`,
+  count,
+  name,
+  popular,
+  patch: { rows: count, cols: 1, orientation: 'portrait', notes: 'sharp', alignH: 'left' },
+});
+const grid = (rows: number, cols: number, orientation: Orientation, popular = false): LayoutChoice => ({
+  id: `${rows}x${cols}`,
+  count: rows * cols,
+  name: `${rows} × ${cols} grid`,
+  popular,
+  patch: { rows, cols, orientation },
+});
+
+export const LAYOUT_CHOICES: LayoutChoice[] = [
+  { id: 'original', count: 1, name: 'Original pages', popular: true, patch: { rows: 1, cols: 1, paper: 'source', orientation: 'auto' } },
+  { id: '1-notes', count: 1, name: '1 with notes', patch: { rows: 1, cols: 1, orientation: 'portrait', notes: 'sharp', alignV: 'top' } },
+  stack(2, '2 stacked', true),
+  noted(2, '2 with notes'),
+  stack(3, '3 stacked'),
+  noted(3, '3 with notes', true),
+  grid(2, 2, 'auto', true),
+  noted(4, '4 with notes'),
+  grid(3, 2, 'portrait', true),
+  grid(4, 2, 'portrait'),
+  grid(3, 3, 'auto'),
+  grid(4, 4, 'auto'),
 ];
+
+export function chooseLayout(l: LayoutSettings, c: LayoutChoice): LayoutSettings {
+  const notes: NotesBox = c.patch.notes ? (l.notes === 'off' ? c.patch.notes : l.notes) : 'off';
+  const paper = c.patch.paper ?? (l.paper === 'source' ? 'a4' : l.paper);
+  return { ...l, alignH: 'center', alignV: 'center', ...c.patch, notes, paper };
+}
+
+export const isChoice = (l: LayoutSettings, c: LayoutChoice) =>
+  l.rows === c.patch.rows &&
+  l.cols === c.patch.cols &&
+  (l.notes !== 'off') === Boolean(c.patch.notes) &&
+  (c.id === 'original') === keepsOwnSize(l);
 
 export interface Box {
   x: number;
@@ -107,204 +132,139 @@ export interface Box {
 export interface SheetPlan {
   width: number;
   height: number;
+  /** area inside the margins, without the page number strip */
+  content: Box;
+  /** one frame for each slide, in reading order */
   cells: Box[];
-  /** space for handwritten notes, or null when none fits */
   notes: Box | null;
-  /** the area taken by the slides */
-  block: Box;
-  rows: number;
-  cols: number;
-  gap: number;
-  margin: number;
 }
 
 export const mm = (v: number) => (v * 72) / 25.4;
 
-/** Space kept free for a page number above or below the slides. */
-const FOOTER = 14;
-/** Narrowest notes box that is worth drawing. */
-const MIN_NOTES = mm(22);
-
-/** Largest box with the given aspect that fits inside `box`, centred. */
-export function fit(box: Box, w: number, h: number): Box {
+/** Largest box with the given aspect that fits inside `box`, placed by `h` and `v`. */
+export function fit(box: Box, w: number, h: number, alignH: AlignH = 'center', alignV: AlignV = 'center'): Box {
   const scale = Math.min(box.w / w, box.h / h);
-  return { x: box.x + (box.w - w * scale) / 2, y: box.y + (box.h - h * scale) / 2, w: w * scale, h: h * scale };
+  const spareX = box.w - w * scale;
+  const spareY = box.h - h * scale;
+  return {
+    x: box.x + (alignH === 'left' ? 0 : alignH === 'right' ? spareX : spareX / 2),
+    y: box.y + (alignV === 'bottom' ? 0 : alignV === 'top' ? spareY : spareY / 2),
+    w: w * scale,
+    h: h * scale,
+  };
 }
 
-/** A slide that keeps the original page size and has nothing else on the sheet. */
-export const keepsOwnSize = (s: LayoutSettings) => s.perSheet === 1 && s.paper === 'source' && s.notes === 'off' && s.paperStyle === 'blank';
+const NUMBER_STRIP = 15;
+/** largest share of the width or height that slides may take when a notes box is on */
+const SIDE_SHARE = 0.64;
+const BELOW_SHARE = 0.68;
+
+interface Region {
+  slides: Box;
+  notes: Box | null;
+}
+
+/** Ways to divide the content area between the slides and the notes box. */
+function regions(l: LayoutSettings, content: Box, sample: { w: number; h: number }, gap: number): Region[] {
+  if (l.notes === 'off') return [{ slides: content, notes: null }];
+  const space = Math.max(gap, mm(3));
+  const out: Region[] = [];
+  const side = (): Region => {
+    // as wide as the slides need at full height, but always leaving room to write
+    const each = (content.h - gap * (l.rows - 1)) / l.rows;
+    const needed = l.cols * ((each * sample.w) / sample.h) + gap * (l.cols - 1);
+    const w = Math.min(needed, content.w * SIDE_SHARE);
+    const notesW = content.w - w - space;
+    const left = l.alignH === 'right';
+    return {
+      slides: { ...content, x: left ? content.x + notesW + space : content.x, w },
+      notes: { ...content, x: left ? content.x : content.x + w + space, w: notesW },
+    };
+  };
+  const below = (): Region => {
+    const each = (content.w - gap * (l.cols - 1)) / l.cols;
+    const needed = l.rows * ((each * sample.h) / sample.w) + gap * (l.rows - 1);
+    const h = Math.min(needed, content.h * BELOW_SHARE);
+    const notesH = content.h - h - space;
+    const above = l.alignV === 'bottom';
+    return {
+      slides: { ...content, y: above ? content.y : content.y + notesH + space, h },
+      notes: { ...content, y: above ? content.y + h + space : content.y, h: notesH },
+    };
+  };
+  // a left or right choice puts the notes at the side, a top or bottom choice puts them below or above
+  if (l.alignH !== 'center') out.push(side());
+  else if (l.alignV !== 'center') out.push(below());
+  else out.push(below(), side());
+  return out;
+}
 
 /**
- * Chooses sheet orientation and grid so that slides print as large as possible,
- * then places the block of slides and the notes box.
- * `sample` is the size of a typical source page.
+ * Plans one sheet: orientation, slide frames and notes box, choosing whatever prints
+ * the slides largest. `sample` is the size of a typical source page.
  */
-export function planSheet(s: LayoutSettings, sample: { w: number; h: number }): SheetPlan {
-  const margin = mm(s.marginMm);
-  const gap = mm(s.gapMm);
-  if (keepsOwnSize(s)) {
-    const whole = { x: 0, y: 0, w: sample.w, h: sample.h };
-    return { width: sample.w, height: sample.h, cells: [whole], notes: null, block: whole, rows: 1, cols: 1, gap, margin: 0 };
+export function planSheet(l: LayoutSettings, sample: { w: number; h: number }): SheetPlan {
+  if (keepsOwnSize(l)) {
+    const full = { x: 0, y: 0, w: sample.w, h: sample.h };
+    return { width: sample.w, height: sample.h, content: full, cells: [full], notes: null };
   }
-  const paper = PAPERS[s.paper === 'source' ? 'a4' : s.paper];
-  const top = s.pageNumber !== 'none' && s.pageNumberPosition.startsWith('top') ? FOOTER : 0;
-  const bottom = s.pageNumber !== 'none' && s.pageNumberPosition.startsWith('bottom') ? FOOTER : 0;
-  const wantsNotes = s.notes !== 'off' && s.alignH !== 'center';
-  const orientations = s.orientation === 'auto' ? (['portrait', 'landscape'] as const) : [s.orientation];
-  const fixed = s.rows > 0 && s.cols > 0 && s.rows * s.cols === s.perSheet;
+  const paper = PAPERS[l.paper === 'source' ? 'a4' : l.paper];
+  const margin = mm(l.marginMm);
+  const gap = mm(l.gapMm);
+  const numbered = l.pageNumber !== 'none';
+  const header = numbered && l.pagePosition.startsWith('top') ? NUMBER_STRIP : 0;
+  const footer = numbered && l.pagePosition.startsWith('bottom') ? NUMBER_STRIP : 0;
+  const orientations = l.orientation === 'auto' ? (['portrait', 'landscape'] as const) : [l.orientation];
 
-  const grids: { rows: number; cols: number }[] = [];
-  if (fixed) grids.push({ rows: s.rows, cols: s.cols });
-  else for (let cols = 1; cols <= s.perSheet; cols++) if (s.perSheet % cols === 0) grids.push({ rows: s.perSheet / cols, cols });
-
-  let best: { score: number; width: number; height: number; rows: number; cols: number; scale: number } | null = null;
+  let best: { score: number; width: number; height: number; content: Box; region: Region } | null = null;
   for (const o of orientations) {
     const width = o === 'portrait' ? paper.w : paper.h;
     const height = o === 'portrait' ? paper.h : paper.w;
-    for (const { rows, cols } of grids) {
-      const cw = (width - 2 * margin - gap * (cols - 1)) / cols;
-      const ch = (height - 2 * margin - top - bottom - gap * (rows - 1)) / rows;
+    const content = { x: margin, y: margin + footer, w: width - 2 * margin, h: height - 2 * margin - header - footer };
+    for (const region of regions(l, content, sample, gap)) {
+      const cw = (region.slides.w - gap * (l.cols - 1)) / l.cols;
+      const ch = (region.slides.h - gap * (l.rows - 1)) / l.rows;
       if (cw <= 0 || ch <= 0) continue;
-      const scale = Math.min(cw / sample.w, ch / sample.h);
-      const spare = width - 2 * margin - (cols * sample.w * scale + gap * (cols - 1));
-      // when notes are wanted, an arrangement that leaves room for them is worth a slightly smaller slide
-      const score = scale * (wantsNotes && spare - gap < MIN_NOTES ? 0.6 : 1);
-      if (!best || score > best.score + 1e-9) best = { score, width, height, rows, cols, scale };
+      const score = Math.min(cw / sample.w, ch / sample.h);
+      if (!best || score > best.score + 1e-9) best = { score, width, height, content, region };
     }
   }
   if (!best) throw new Error('Margins are too large for this paper size.');
 
-  const { width, height, rows, cols, scale } = best;
-  const sw = sample.w * scale;
-  const sh = sample.h * scale;
-  const bw = cols * sw + gap * (cols - 1);
-  const bh = rows * sh + gap * (rows - 1);
-  const availW = width - 2 * margin;
-  const availH = height - 2 * margin - top - bottom;
-
-  const x0 = s.alignH === 'left' ? margin : s.alignH === 'right' ? width - margin - bw : margin + (availW - bw) / 2;
-  const yTop =
-    s.alignV === 'top' ? height - margin - top : s.alignV === 'bottom' ? margin + bottom + bh : margin + bottom + (availH + bh) / 2;
-  const block: Box = { x: x0, y: yTop - bh, w: bw, h: bh };
-
+  const { score, width, height, content, region } = best;
+  const area = region.slides;
+  const cw = (area.w - gap * (l.cols - 1)) / l.cols;
+  const ch = (area.h - gap * (l.rows - 1)) / l.rows;
+  // the size one typical slide prints at
+  const sw = sample.w * score;
+  const sh = sample.h * score;
   const cells: Box[] = [];
-  for (let i = 0; i < s.perSheet; i++) {
-    const col = s.order === 'across' ? i % cols : Math.floor(i / rows);
-    const row = s.order === 'across' ? Math.floor(i / cols) : i % rows;
-    cells.push({ x: x0 + col * (sw + gap), y: yTop - (row + 1) * sh - row * gap, w: sw, h: sh });
+  for (let i = 0; i < perSheet(l); i++) {
+    const col = l.order === 'across' ? i % l.cols : Math.floor(i / l.rows);
+    const row = l.order === 'across' ? Math.floor(i / l.cols) : i % l.rows;
+    // "center" spreads slides evenly; the other choices pack them against that edge
+    const x =
+      l.alignH === 'center'
+        ? { x: area.x + col * (cw + gap), w: cw }
+        : l.alignH === 'left'
+          ? { x: area.x + col * (sw + gap), w: sw }
+          : { x: area.x + area.w - (l.cols - col) * sw - (l.cols - col - 1) * gap, w: sw };
+    const y =
+      l.alignV === 'center'
+        ? { y: area.y + area.h - (row + 1) * ch - row * gap, h: ch }
+        : l.alignV === 'top'
+          ? { y: area.y + area.h - (row + 1) * sh - row * gap, h: sh }
+          : { y: area.y + (l.rows - row - 1) * (sh + gap), h: sh };
+    cells.push({ ...x, ...y });
   }
-
-  let notes: Box | null = null;
-  const spare = availW - bw - gap;
-  if (wantsNotes && spare >= MIN_NOTES) {
-    notes = s.alignH === 'left' ? { x: x0 + bw + gap, y: block.y, w: spare, h: bh } : { x: margin, y: block.y, w: spare, h: bh };
-  }
-  return { width, height, cells, notes, block, rows, cols, gap, margin };
+  return { width, height, content, cells, notes: region.notes };
 }
 
-/** Why a requested notes box is missing, or null when all is fine. */
-export function notesProblem(s: LayoutSettings, plan: SheetPlan): string | null {
-  if (s.notes === 'off' || plan.notes) return null;
-  if (keepsOwnSize(s)) return null;
-  if (s.alignH === 'center') return 'Center alignment splits the leftover space in half. Switch Horizontal Position to Left or Right to fit a Notes Box.';
-  return 'There is not enough room beside the slides for a Notes Box. Use fewer columns, a smaller margin or a portrait sheet.';
-}
+/** Where a slide of the given size lands inside its frame. */
+export const placeSlide = (l: LayoutSettings, cell: Box, size: { w: number; h: number }) => fit(cell, size.w, size.h, l.alignH, l.alignV);
 
 export function chunk<T>(items: T[], size: number): T[][] {
   const out: T[][] = [];
   for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
   return out;
-}
-
-/* ---------- drawing marks: one description, drawn by both the PDF export and the preview ---------- */
-
-export type Mark =
-  | { kind: 'line'; x1: number; y1: number; x2: number; y2: number; width: number; gray: number }
-  | { kind: 'dot'; x: number; y: number; r: number; gray: number }
-  | { kind: 'rect'; x: number; y: number; w: number; h: number; radius: number; width: number; gray: number }
-  | { kind: 'text'; x: number; y: number; text: string; size: number; align: 'left' | 'center' | 'right'; gray: number; backdrop: boolean };
-
-/** Faint writing guides drawn behind the slides, in the margins and the notes area. */
-export function paperMarks(style: PaperStyle, width: number, height: number, margin: number): Mark[] {
-  if (style === 'blank') return [];
-  const out: Mark[] = [];
-  const left = Math.max(margin, mm(4));
-  const right = width - left;
-  const base = Math.max(margin, mm(4));
-  const topEdge = height - base;
-  if (style === 'dots') {
-    const step = mm(6);
-    for (let y = topEdge; y >= base; y -= step) for (let x = left; x <= right; x += step) out.push({ kind: 'dot', x, y, r: 0.45, gray: 0.62 });
-  } else if (style === 'squared') {
-    const step = mm(5);
-    for (let x = left; x <= right + 0.1; x += step) out.push({ kind: 'line', x1: x, y1: base, x2: x, y2: topEdge, width: 0.3, gray: 0.84 });
-    for (let y = topEdge; y >= base - 0.1; y -= step) out.push({ kind: 'line', x1: left, y1: y, x2: right, y2: y, width: 0.3, gray: 0.84 });
-  } else {
-    const step = style === 'narrow' ? mm(6.5) : mm(9);
-    for (let y = topEdge; y >= base; y -= step) out.push({ kind: 'line', x1: left, y1: y, x2: right, y2: y, width: 0.4, gray: 0.78 });
-  }
-  return out;
-}
-
-export interface SheetContext {
-  /** 0-based index of this sheet */
-  sheet: number;
-  sheets: number;
-  /** slides on this sheet (the last one may hold fewer) */
-  count: number;
-}
-
-const slideLabel = (format: SlideNumberFormat, n: number, total: number): string =>
-  ({ none: '', n: String(n), of: `${n} / ${total}`, slide: `Slide ${n}`, hash: `#${n}` })[format];
-
-/** Borders, lines, the notes box and numbers, drawn over the slides. */
-export function overlayMarks(s: LayoutSettings, plan: SheetPlan, ctx: SheetContext, totalSlides: number): Mark[] {
-  const out: Mark[] = [];
-  const cells = plan.cells.slice(0, ctx.count);
-  const radius = mm(2);
-
-  if (s.separation === 'sharp' || s.separation === 'rounded') {
-    for (const c of cells) out.push({ kind: 'rect', ...c, radius: s.separation === 'rounded' ? radius : 0, width: 0.6, gray: 0.55 });
-  } else if (s.separation === 'lines' && plan.gap > 0 && cells.length > 1) {
-    const { block, gap, cols, rows } = plan;
-    const cw = (block.w - gap * (cols - 1)) / cols;
-    const ch = (block.h - gap * (rows - 1)) / rows;
-    for (let c = 1; c < cols; c++) {
-      const x = block.x + c * (cw + gap) - gap / 2;
-      out.push({ kind: 'line', x1: x, y1: block.y, x2: x, y2: block.y + block.h, width: 0.6, gray: 0.55 });
-    }
-    for (let r = 1; r < rows; r++) {
-      const y = block.y + block.h - r * (ch + gap) + gap / 2;
-      out.push({ kind: 'line', x1: block.x, y1: y, x2: block.x + block.w, y2: y, width: 0.6, gray: 0.55 });
-    }
-  }
-
-  if (plan.notes && s.notes !== 'off') {
-    out.push({ kind: 'rect', ...plan.notes, radius: s.notes === 'rounded' ? radius : 0, width: 0.8, gray: 0.35 });
-    const title = s.notesTitle.trim();
-    if (title) out.push({ kind: 'text', x: plan.notes.x + 6, y: plan.notes.y + plan.notes.h - 13, text: title, size: 9, align: 'left', gray: 0.3, backdrop: false });
-  }
-
-  if (s.slideNumber !== 'none') {
-    const first = ctx.sheet * s.perSheet;
-    cells.forEach((c, i) => {
-      out.push({ kind: 'text', x: c.x + c.w - 4, y: c.y + 4, text: slideLabel(s.slideNumber, first + i + 1, totalSlides), size: 7, align: 'right', gray: 0.2, backdrop: true });
-    });
-  }
-
-  if (s.pageNumber !== 'none') {
-    const n = s.pageNumberStart + ctx.sheet;
-    const text = s.pageNumber === 'of' ? `${n} / ${s.pageNumberStart + ctx.sheets - 1}` : String(n);
-    const [v, h] = s.pageNumberPosition.split('-') as ['top' | 'bottom', 'left' | 'center' | 'right'];
-    const inset = plan.margin || mm(6);
-    const x = h === 'left' ? inset : h === 'right' ? plan.width - inset : plan.width / 2;
-    out.push({ kind: 'text', x, y: v === 'bottom' ? 6 : plan.height - 14, text, size: 9, align: h, gray: 0.25, backdrop: false });
-  }
-  return out;
-}
-
-/** Rounded rectangle outline as an SVG path whose origin is the rectangle's top-left corner. */
-export function roundedRectPath(w: number, h: number, r: number): string {
-  const k = Math.min(r, w / 2, h / 2);
-  return `M ${k} 0 L ${w - k} 0 Q ${w} 0 ${w} ${k} L ${w} ${h - k} Q ${w} ${h} ${w - k} ${h} L ${k} ${h} Q 0 ${h} 0 ${h - k} L 0 ${k} Q 0 0 ${k} 0 Z`;
 }
