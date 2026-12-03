@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import ExamShell from "@/components/exam/ExamShell";
-import { requireUser } from "@/lib/session";
+import { requireAccess } from "@/lib/session";
 import "./exam.css";
 
 export const metadata: Metadata = {
@@ -11,10 +11,8 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function ExamStudioLayout({ children }: { children: React.ReactNode }) {
-  // Any signed-in student can open Exam Studio. Reading papers costs the site nothing (digital PDFs are read
-  // on the device, and AI uses the student's own key), so there is no paywall here. The shared AI route
-  // (api/exam/ai-page) still checks the subscription or trial itself.
-  // To limit it to subscribers and trial students again, call requireAccess() from "@/lib/session" instead.
-  await requireUser();
+  // Subscribers and students in the free trial only, as lib/session.ts describes.
+  // To open Exam Studio to everyone, remove this line and the requireAccess import.
+  await requireAccess();
   return <ExamShell>{children}</ExamShell>;
 }

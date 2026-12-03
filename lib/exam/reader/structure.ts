@@ -249,17 +249,12 @@ const digitsMasked = (t: string) => clean(t).toLowerCase().replace(/\d+/g, '#');
 function noiseLines(pages: TPage[]): Set<TLine> {
   const noise = new Set<TLine>();
   const seen = new Map<string, Set<number>>();
-  // the same words at the same place page after page (a watermark or running header); the same words at
-  // different places (a "List-I" heading, an option row) are content
-  const at = (p: TPage, l: TLine) => `${Math.round((l.x / p.w) * 25)}/${Math.round((l.y / p.h) * 25)}`;
   pages.forEach((p, i) => {
     for (const l of p.lines) {
       const key = digitsMasked(l.text);
       if (key.length < 3) continue;
-      for (const k of [key, `${key}@${at(p, l)}`]) {
-        if (!seen.has(k)) seen.set(k, new Set());
-        seen.get(k)!.add(i);
-      }
+      if (!seen.has(key)) seen.set(key, new Set());
+      seen.get(key)!.add(i);
     }
   });
   pages.forEach((p) => {
@@ -271,11 +266,10 @@ function noiseLines(pages: TPage[]): Set<TLine> {
       }
       const key = digitsMasked(l.text);
       const pagesWith = seen.get(key)?.size ?? 0;
-      const samePlace = seen.get(`${key}@${at(p, l)}`)?.size ?? 0;
       const isStructure = questionStart(l.text) || optionLabels([l.text]).length || SECTION.test(l.text);
       if (isStructure) continue;
       if (edge && pagesWith >= Math.max(2, pages.length * 0.4)) noise.add(l);
-      else if (samePlace >= Math.max(3, pages.length * 0.6) && key.length >= 6) noise.add(l);
+      else if (pagesWith >= Math.max(3, pages.length * 0.6) && key.length >= 6) noise.add(l);
     }
   });
   return noise;
@@ -410,17 +404,6 @@ export function readStructure(pages: TPage[], options: ReadOptions = {}): TextRe
   const roles: PageRole[] = [];
   const stops: Marker[] = [];
   const kinds: ('instructions' | 'solutions' | 'key' | 'questions')[] = [];
-  // A page with "Sol." lines is either a page of worked solutions, or a page of questions that each carry their
-  // solution. Option sets tell them apart; a page that continues such a paper (a short page of number answer
-  // questions has few options) follows the page before it.
-  const solvedRows: { text: string }[] = [];
-  const interleaved: boolean[] = [];
-  pages.forEach((_, page) => {
-    const lines = linesOf(page);
-    const sols = lines.filter((l) => SOLUTION_LINE.test(l.text)).length;
-    const labelCount = optionLabels(lines.map((l) => l.text)).length;
-    interleaved[page] = sols >= 3 && (labelCount >= Math.max(8, sols * 1.5) || (page > 0 && interleaved[page - 1] === true));
-  });
   pages.forEach((p, page) => {
     const lines = linesOf(page);
     const rows = rowsOf(lines);
@@ -444,9 +427,10 @@ export function readStructure(pages: TPage[], options: ReadOptions = {}): TextRe
       keyEntries.push(...runs.map((r) => r.entries));
       roles.push('key');
       kinds.push('key');
-    } else if (solutionLines >= 3 && solutionLines >= lines.length * 0.04 && !interleaved[page] && !/^questions?/i.test(lines[0]?.text ?? '')) {
+    } else if (solutionLines >= 3 && solutionLines >= lines.length * 0.04 && !/^questions?/i.test(lines[0]?.text ?? '')) {
       // worked solutions: leave the page out, but keep any "Ans." lines as the key
-      solvedRows.push(...rows);
+      const solved = findSolutionAnswers(rows);
+      if (solved.length >= 3) keyEntries.push(solved);
       roles.push('skip');
       kinds.push('solutions');
     } else if (instructionLines >= 4 && instructionLines >= lines.length * 0.18 && labels.length < 4) {
@@ -455,12 +439,6 @@ export function readStructure(pages: TPage[], options: ReadOptions = {}): TextRe
     } else {
       roles.push('questions');
       kinds.push('questions');
-      // questions printed with their solution underneath: the picture of a question must stop where the
-      // solution starts (it would show the answer), and the "Ans." lines become the key
-      if (solutionLines) {
-        solvedRows.push(...rows);
-        for (const l of lines) if (SOLUTION_LINE.test(l.text)) stops.push({ id: markerId(), page, column: l.column, y: Math.max(0, Math.round(l.y - 4)), type: 'stop', num: 0 });
-      }
       // a key at the bottom of a page that also holds questions
       if (keyEntriesHere >= 10) {
         const run = runs.find((r) => r.entries.length >= 10)!;
@@ -469,9 +447,6 @@ export function readStructure(pages: TPage[], options: ReadOptions = {}): TextRe
       }
     }
   });
-  // "Ans." lines under solutions, read across page breaks (a solution may sit on the page after its question)
-  const solved = findSolutionAnswers(solvedRows);
-  if (solved.length >= 3) keyEntries.push(solved);
   const firstKey = roles.indexOf('key');
   // everything after a key belongs to the key (a key is not followed by more questions)
   if (firstKey >= 0) for (let i = firstKey; i < roles.length; i++) if (roles[i] === 'questions' && kinds[i] !== 'questions') roles[i] = 'key';
@@ -503,7 +478,7 @@ export function readStructure(pages: TPage[], options: ReadOptions = {}): TextRe
   const cands: Candidate[] = raw.map((r) => {
     const indent = (r.line.x - margins.get(`${r.line.page}/${r.line.column}`)!) / Math.max(4, r.line.h);
     const base = r.style === 'q' ? 1.2 : r.style === 'dot' ? 1 : 0.8;
-    return { line: r.line, num: r.num, style: r.style, weight: indent < 1.2 ? base + 0.6 : indent > 1.4 ? base * 0.3 : base };
+    return { line: r.line, num: r.num, style: r.style, weight: indent < 1.2 ? base + 0.6 : indent > 2.5 ? base * 0.3 : base };
   });
   let chain = chooseRun(cands, headerBetween);
 
