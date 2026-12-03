@@ -4,6 +4,7 @@
  * Gemini is the default because it has a free tier and reads pictures well; Claude and OpenAI also work.
  */
 import { AI_ROLES, parseAiPage, type AiPage } from './parse';
+import { PROMPT } from './prompt';
 
 export type ProviderId = 'gemini' | 'claude' | 'openai';
 
@@ -43,19 +44,7 @@ export function saveSetup(setup: AiSetup | null) {
   } catch {}
 }
 
-export const PROMPT = `This is one page of an exam paper (JEE, NEET, school or college) or its answer key, as a picture.
-
-Return JSON with:
-- role: "instructions" for a cover, general instructions, marking scheme or OMR rules; "questions" for a page with exam questions; "answer_key" for a page that is mainly a table of answers; "solutions" for worked solutions; "other" for anything else.
-- questions: every question that STARTS on this page, in reading order (left column first, then right; text above a full-width banner such as "PART-II (CHEMISTRY)" comes before text below it).
-  - "num": the printed question number. "box_2d": [ymin, xmin, ymax, xmax] of that printed number only, 0 to 1000.
-  - "type": "single" when it has options and one is correct, "multiple" when it says one or more options can be correct, "numeric" when the answer is a number typed in (integer or decimal type, or no options at all). Never call a question without options "single".
-  - "options": 4 or 5, the number of options printed (omit for numeric).
-  - "section": short name such as "Physics Section A" if the page shows one.
-  - "text": the question written out as plain text, with maths in Unicode or simple LaTeX (for example ∫₀^π sin x dx, √(x²+1), x → 0, \\frac{a}{b}). Include the options as "(A) ... (B) ...". Leave out diagrams.
-  - "answer": only if the answer for this question is printed on this page (a solution line or "Ans."), else omit.
-  Do NOT list numbered instructions, items inside a List-I / List-II table, options (A)-(D), step numbers or page numbers. A question continuing from the previous page is not listed.
-- key: only for answer tables: one item per answer, "num" and "answer" exactly as printed, such as "A", "A, C, D" or "2.50". Empty otherwise.`;
+export { PROMPT };
 
 const JSON_ONLY = '\nReply with the JSON object only.';
 
@@ -91,7 +80,7 @@ export async function readPageWithKey(setup: AiSetup, image: string, signal: Abo
       headers: { 'content-type': 'application/json', 'x-api-key': setup.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
       body: JSON.stringify({
         model: provider.model,
-        max_tokens: 8000,
+        max_tokens: 16000,
         temperature: 0,
         messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image } }, { type: 'text', text: PROMPT + JSON_ONLY }] }],
       }),

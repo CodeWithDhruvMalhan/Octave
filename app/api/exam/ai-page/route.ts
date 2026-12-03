@@ -5,6 +5,7 @@
 import { getSession } from "@/lib/session";
 import { getAccess } from "@/lib/subscription";
 import { AI_ROLES, parseAiPage } from "@/lib/exam/ai/parse";
+import { PROMPT } from "@/lib/exam/ai/prompt";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -31,14 +32,6 @@ function throttle(user: string, now = Date.now()): number {
   u.day++;
   return 0;
 }
-
-const PROMPT = `This is one page of an Indian entrance exam (JEE / NEET) paper or its answer key, as a picture.
-
-Return JSON with:
-- role: "instructions" for a cover, general instructions, marking scheme, OMR rules or constants table; "questions" for a page with exam questions; "answer_key" for a page that is mainly a table of answers; "solutions" for worked solutions or explanations; "other" for anything else (blank, advertisement).
-- questions: every question that STARTS on this page, in reading order (left column first, then right column; if the page has a full-width banner such as "PART-II (CHEMISTRY)", everything above the banner is read before everything below it). "num" is the question number printed in front of it (for example 41 for "41."). "box_2d" is [ymin, xmin, ymax, xmax] of that printed number only, each from 0 to 1000.
-  Do NOT list numbered instructions, items "1." to "5." inside a List-I / List-II table, options (A)-(D), step numbers, or page numbers. A question that continues from the previous page is not listed.
-- key: only for answer tables. One item per answer: "num" and "answer" exactly as printed, for example "A", "A, C, D" or "2.50". Empty list otherwise.`;
 
 export async function POST(request: Request) {
   const session = await getSession();
@@ -81,7 +74,18 @@ export async function POST(request: Request) {
                 type: "ARRAY",
                 items: {
                   type: "OBJECT",
-                  properties: { num: { type: "INTEGER" }, box_2d: { type: "ARRAY", items: { type: "INTEGER" } } },
+                  properties: {
+                    num: { type: "INTEGER" },
+                    box_2d: { type: "ARRAY", items: { type: "INTEGER" } },
+                    type: { type: "STRING", enum: ["single", "multiple", "numeric"] },
+                    options: { type: "INTEGER" },
+                    section: { type: "STRING" },
+                    text: { type: "STRING" },
+                    choices: { type: "ARRAY", items: { type: "STRING" } },
+                    figures: { type: "ARRAY", items: { type: "OBJECT", properties: { box_2d: { type: "ARRAY", items: { type: "INTEGER" } } }, required: ["box_2d"] } },
+                    complete: { type: "BOOLEAN" },
+                    answer: { type: "STRING" },
+                  },
                   required: ["num", "box_2d"],
                 },
               },

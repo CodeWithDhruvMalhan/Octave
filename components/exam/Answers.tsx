@@ -11,7 +11,7 @@ import { getPages, getPaper, savePaper } from '@/lib/exam/storage';
 import { Segmented, Select } from './ui';
 import { errorText, toast } from './ui';
 import { useAutosave } from './data';
-import { KeyEditor, Num, QuestionImage, useBlobUrl } from './parts';
+import { KeyEditor, Num, QuestionView, useBlobUrl } from './parts';
 import { Steps } from './Steps';
 
 export default function Answers({ id }: { id: string }) {
@@ -190,7 +190,7 @@ export default function Answers({ id }: { id: string }) {
       {viewing && (
         <div className="modal" role="dialog" aria-modal="true" aria-label={`Question ${viewing.num}`} onKeyDown={(e) => e.key === 'Escape' && setViewing(null)}>
           <div className="wide">
-            <QuestionImage image={viewing.image} width={viewing.width} alt={`Question ${viewing.num}`} />
+            <QuestionView key={viewing.id} question={viewing} labels={paper.labels} alt={`Question ${viewing.num}`} />
             <button type="button" className="xbtn" autoFocus onClick={() => setViewing(null)}>
               Close
             </button>

@@ -13,7 +13,7 @@ import { IconButton } from './ui';
 import { Icon } from './ui';
 import { errorText, toast } from './ui';
 import { questionsFor } from './data';
-import { clock, optionName, QuestionImage } from './parts';
+import { clock, optionName, QuestionView } from './parts';
 
 interface Loaded {
   attempt: Attempt;
@@ -268,7 +268,7 @@ export default function Runner({ id }: { id: string }) {
           </div>
           {question ? (
             <>
-              <QuestionImage key={`${current}`} image={question.image} width={question.width} alt={question.text ? `Question ${current + 1}: ${question.text}` : `Question ${current + 1}, shown as printed on the paper`} />
+              <QuestionView key={`${current}`} question={question} labels={labels[current]!} alt={`Question ${current + 1}, shown as printed on the paper`} />
               <div className="answer">
                 {question.type === 'numeric' ? (
                   <NumericAnswer key={current} value={response.value[0] ?? ''} disabled={reading} onChange={(v) => apply((a, t) => setValue(a, v, t))} />

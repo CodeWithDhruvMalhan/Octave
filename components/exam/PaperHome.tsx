@@ -4,7 +4,8 @@
 import Link from 'next/link';
 import { routes } from '@/lib/exam/routes';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { loadSetup } from '@/lib/exam/ai/providers';
 import { MAX_PAGES, readPaper } from '@/lib/exam/import';
 import { newId, PRESETS, type Paper } from '@/lib/exam/types';
 import { baseName, formatBytes, isImage, isPdf } from '@/lib/exam/files';
@@ -41,6 +42,8 @@ export default function PaperHome() {
   // Does the uploaded PDF hold the questions? When it is only answers or solutions, the questions come as a second upload.
   const [hasQuestions, setHasQuestions] = useState(true);
   const [aiEveryPage, setAiEveryPage] = useState(false);
+  // with a saved key, questions become text unless the student turns that off
+  useEffect(() => setAiEveryPage(loadSetup() !== null), []);
   const [questionFiles, setQuestionFiles] = useState<File[]>([]);
   const [confirming, setConfirming] = useState<string | null>(null);
   const job = useJob();
@@ -79,7 +82,7 @@ export default function PaperHome() {
       };
       await savePaper(paper, { paperId: id, images, layout: detection.pages, markers: detection.markers, key: [...detection.key.values()], clean: true });
       if (reader === 'text' && !hasQuestions && !detection.key.size) toast('No answers were found in the answer file. You can enter them in the next steps.', 'error');
-      if (ai === 'used') toast('Some pages were hard to read on this device, so an AI service helped. Please check the questions and answers.');
+      if (ai === 'used') toast('An AI service helped to read this paper. Please check the questions and answers.');
       else if (ai === 'unavailable' && !detection.guessed) toast('Some questions or answers may be missing. Please check them.', 'error');
       if (detection.guessed) toast('Question numbers could not be read, so starts were guessed. Please check them.', 'error');
       router.push(routes.paper(id, 'questions'));

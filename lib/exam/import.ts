@@ -3,13 +3,13 @@ import { runOnCanvas } from './detect/client';
 import { canvasToBlob, newCanvas, throwIfAborted } from './files';
 import { openPaperFile, type PaperFile } from './pages';
 import type { PageAnalysis } from './detect/page';
-import { assemblePaper, buildRegions, type Detection, type Marker, type PageLayout } from './detect/paper';
+import { assemblePaper, buildRegions, type Detection, type Marker, type MarkerMeta, type PageLayout } from './detect/paper';
 import { applyAnswer, usesNumberLabels } from './keys';
 import { AiUnavailable, readPagesWithAi } from './ai/client';
-import { applyAi, needsAi } from './ai/merge';
+import { addAiContent, applyAi, needsAi } from './ai/merge';
 import { readStructure, type TPage } from './reader/structure';
 import type { KeyEntry } from './detect/key';
-import type { Paper, Question } from './types';
+import type { Paper, Picture, Question } from './types';
 
 /** longer side of a stored page, which makes an upright A4 page about 1500 wide */
 const PAGE_SIDE = 2120;
@@ -99,8 +99,16 @@ export async function readPaper(
       }
     }
     throwIfAborted(signal);
-    if (fromText && fromText.confidence === 'high' && !options.aiEveryPage) {
-      return { images, detection: fromText.detection, ai: 'not needed', reader: 'text', notes: fromText.notes };
+    if (fromText && fromText.confidence === 'high') {
+      const found = { images, detection: fromText.detection, reader: 'text' as const, notes: fromText.notes };
+      if (!options.aiEveryPage) return { ...found, ai: 'not needed' };
+      try {
+        const pages = await readPagesWithAi(images, signal, onProgress);
+        return { ...found, detection: addAiContent(fromText.detection, pages), ai: 'used' };
+      } catch (error) {
+        if (!(error instanceof AiUnavailable)) throw error;
+        return { ...found, ai: 'unavailable' };
+      }
     }
 
     // 2. A scan, a photo, or a text paper whose numbering looked wrong: read the page pictures, then ask the
@@ -189,6 +197,8 @@ export interface Crop {
   image: Blob;
   width: number;
   height: number;
+  /** only the diagrams, for a question shown as text */
+  figures?: Picture[];
 }
 
 /** Cuts every question out of the pages, joining parts that cross a column or page. */
@@ -221,6 +231,21 @@ export async function cutQuestions(
     return canvas;
   };
 
+  /** A diagram, with a little space so that labels at its edge are not clipped. */
+  const cutFigure = async ({ page, box: [y0, x0, y1, x1] }: NonNullable<MarkerMeta['figures']>[number]): Promise<Picture> => {
+    const source = await load(page);
+    const pad = 8;
+    const x = Math.max(0, Math.floor((x0 / 1000) * source.width) - pad);
+    const y = Math.max(0, Math.floor((y0 / 1000) * source.height) - pad);
+    const w = Math.min(source.width, Math.ceil((x1 / 1000) * source.width) + pad) - x;
+    const h = Math.min(source.height, Math.ceil((y1 / 1000) * source.height) + pad) - y;
+    const canvas = newCanvas(w, h);
+    canvas.getContext('2d')!.drawImage(source, x, y, w, h, 0, 0, w, h);
+    const picture = { image: await canvasToBlob(canvas), width: w, height: h };
+    release(canvas);
+    return picture;
+  };
+
   const regions = buildRegions(layout, markers);
   const out = new Map<string, Crop>();
   for (const [index, region] of regions.entries()) {
@@ -250,8 +275,14 @@ export async function cutQuestions(
         y += p.height + 6;
         release(p);
       }
-      out.set(region.markerId, { image: await canvasToBlob(canvas), width: canvas.width, height: canvas.height });
+      const crop: Crop = { image: await canvasToBlob(canvas), width: canvas.width, height: canvas.height };
       release(canvas);
+      const wanted = markers.find((m) => m.id === region.markerId)?.meta?.figures;
+      if (wanted) {
+        crop.figures = [];
+        for (const f of wanted) crop.figures.push(await cutFigure(f));
+      }
+      out.set(region.markerId, crop);
     }
     onProgress(index + 1, regions.length);
   }
@@ -285,7 +316,7 @@ export function buildQuestions(paper: Paper, markers: Marker[], key: Detection['
       // the reader worked out the kind of question from the question itself; the key only fills in the answer
       let question: Question = { id: marker.id, num: marker.num, section: meta.section, type: meta.type, options: meta.options, answer: [], ...crop };
       if (meta.answer) question = applyAnswer(question, meta.answer, digits);
-      if (meta.text) question = { ...question, text: meta.text };
+      if (meta.text) question = { ...question, text: meta.text, choices: meta.choices };
       questions.push({ ...question, unsure: !meta.sure || undefined });
       continue;
     }

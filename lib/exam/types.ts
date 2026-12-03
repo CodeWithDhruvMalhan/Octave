@@ -24,8 +24,18 @@ export interface Question extends Key {
   section: string;
   /** the answer was read from the scan but should be checked */
   unsure?: boolean;
-  /** the question as text (maths written with symbols such as ∫ or √), read by the AI; used as the picture's description */
+  /** the question as text with maths in LaTeX between $ signs, read by the AI. Shown instead of the picture */
   text?: string;
+  /** the options as text, in printed order */
+  choices?: string[];
+  /** the diagrams of a question shown as text */
+  figures?: Picture[];
+  image: Blob;
+  width: number;
+  height: number;
+}
+
+export interface Picture {
   image: Blob;
   width: number;
   height: number;

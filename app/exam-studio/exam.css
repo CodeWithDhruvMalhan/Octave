@@ -303,3 +303,13 @@ body.exam-open { overflow: hidden; }
 
 .notice.stuck { border-color: #d97706; background: color-mix(in srgb, #f59e0b 14%, var(--card, #fff)); }
 .notice.stuck p { margin: 0 0 0.5rem; font-weight: 600; }
+
+/* questions shown as text */
+.xs .q-view { display: flex; flex-direction: column; align-items: stretch; gap: 0.5rem; }
+.xs .q-view > .xbtn { align-self: flex-end; }
+.xs .q-text { display: flex; flex-direction: column; gap: 0.9rem; font-size: 1.05rem; overflow-x: auto; }
+.xs .q-text .rich { white-space: pre-wrap; overflow-wrap: anywhere; }
+.xs .q-text math { font-size: 1.1em; math-style: normal; }
+.xs .q-text img { align-self: flex-start; background: #fff; border-radius: 8px; padding: 4px; }
+.xs .q-text ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.xs .q-text li { display: flex; gap: 0.6rem; align-items: baseline; }

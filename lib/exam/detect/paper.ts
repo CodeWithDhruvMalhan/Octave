@@ -19,8 +19,11 @@ export interface MarkerMeta {
   sure: boolean;
   /** answer taken from the key that belongs to this very question (needed when numbers restart per subject) */
   answer?: string[];
-  /** the question as text, when the AI wrote it out */
+  /** the question as text, when the AI wrote it out in full */
   text?: string;
+  choices?: string[];
+  /** diagrams to cut out: page index and [ymin, xmin, ymax, xmax] in 0..1000 */
+  figures?: { page: number; box: [number, number, number, number] }[];
 }
 
 export interface Marker {

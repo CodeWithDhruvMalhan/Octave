@@ -9,7 +9,7 @@ import { getAttempt, listPapers, saveAttempt, savePaper } from '@/lib/exam/stora
 import { IconButton, Segmented } from './ui';
 import { errorText, toast } from './ui';
 import { loadAttempts, questionsFor, useAutosave } from './data';
-import { answerText, duration, KeyEditor, QuestionImage } from './parts';
+import { answerText, duration, KeyEditor, QuestionView } from './parts';
 
 const OUTCOMES: Record<Outcome, string> = { correct: 'Correct', partial: 'Partly correct', wrong: 'Wrong', skipped: 'Skipped', ungraded: 'Not marked' };
 
@@ -269,7 +269,7 @@ export default function Review({ id }: { id: string }) {
             </div>
             {question && paper ? (
               <>
-                <QuestionImage key={current} image={question.image} width={question.width} alt={`Question ${current + 1}`} />
+                <QuestionView key={current} question={question} labels={paper.labels} alt={`Question ${current + 1}`} />
                 <dl className="compare">
                   <div className={outcome(current)}>
                     <dt>Your answer</dt>

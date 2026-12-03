@@ -25,6 +25,7 @@ export function AiKeyCard({ everyPage, onEveryPage }: { everyPage: boolean; onEv
     if (setup.key.length < 10) return;
     saveSetup(setup);
     setSaved(setup);
+    onEveryPage(true);
     setKey('');
     setOpen(false);
   };
@@ -43,8 +44,8 @@ export function AiKeyCard({ everyPage, onEveryPage }: { everyPage: boolean; onEv
             Using your <strong>{PROVIDERS.find((p) => p.id === saved.provider)!.name}</strong> key. It is saved only in this browser.
           </p>
           <label className="check">
-            <input type="checkbox" checked={everyPage} onChange={(e) => onEveryPage(e.target.checked)} /> Read every page with AI
-            <span className="muted"> (best for scans and papers with heavy maths; uses your AI quota)</span>
+            <input type="checkbox" checked={everyPage} onChange={(e) => onEveryPage(e.target.checked)} /> Turn questions into text with AI
+            <span className="muted"> (only diagrams stay as pictures; uses your AI quota)</span>
           </label>
           <div className="row">
             <button type="button" className="xbtn small" onClick={() => setOpen(!open)}>
@@ -57,7 +58,7 @@ export function AiKeyCard({ everyPage, onEveryPage }: { everyPage: boolean; onEv
         </>
       ) : (
         <>
-          <p className="muted">Digital PDFs work without AI. For scans, photos and written-out maths such as ∫ and √, add a free Gemini key. Nothing is sent to Octave&apos;s server.</p>
+          <p className="muted">Without a key, questions are shown as pictures of the paper. To turn them into text, with maths such as ∫ and √, add a free Gemini key. Nothing is sent to Octave&apos;s server.</p>
           <button type="button" className="xbtn small" onClick={() => setOpen(!open)}>
             {open ? 'Close' : 'Add my AI key'}
           </button>

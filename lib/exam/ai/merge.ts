@@ -3,6 +3,31 @@ import type { KeyEntry } from '../detect/key';
 import { markerId, sortMarkers, type Detection, type Marker, type PageLayout } from '../detect/paper';
 import type { AiPage } from './parse';
 
+type AiQuestion = AiPage['questions'][number];
+
+/** The written-out question, kept only when its options match its type. */
+function content(q: AiQuestion, type: AiQuestion['type'], page: number) {
+  const count = q.choices?.length ?? 0;
+  if (!q.text || (type === 'numeric' ? count !== 0 : count !== 4 && count !== 5)) return {};
+  return { text: q.text, choices: q.choices!, figures: (q.figures ?? []).map((box) => ({ page, box })), ...(count ? { options: count as 4 | 5 } : {}) };
+}
+
+/**
+ * For a digital paper whose question starts are already reliable: keeps those starts and adds the AI's text,
+ * diagrams and type to the question with the same number on the same page.
+ */
+export function addAiContent(local: Detection, ai: AiPage[]): Detection {
+  const markers = local.markers.map((m) => {
+    const q = m.type === 'question' ? ai[m.page]?.questions.find((x) => x.num === m.num) : undefined;
+    if (!q || !m.meta) return m;
+    // the AI's type decides when the text reader was guessing; if two sure readings differ, the student checks
+    const type = !m.meta.sure && q.type ? q.type : m.meta.type;
+    const sure = q.type ? !m.meta.sure || q.type === m.meta.type : m.meta.sure;
+    return { ...m, meta: { ...m.meta, type, sure, ...content(q, type, m.page) } };
+  });
+  return { ...local, markers };
+}
+
 /**
  * Number of places where the numbering does not run 1, 2, 3 ... (a restart at 1 is allowed, since a paper
  * may number each section again), plus a large penalty when there are almost no questions.
@@ -55,7 +80,7 @@ export function applyAi(local: Detection, ai: AiPage[]): Detection {
         num: q.num,
         // the AI classified the question itself; without a type the old default (checked by the student) applies
         ...(q.type
-          ? { meta: { type: q.type, options: q.options ?? 4, labels: 'letters' as const, section: q.section ?? '', sure: true, ...(q.answer ? { answer: [q.answer] } : {}), ...(q.text ? { text: q.text } : {}) } }
+          ? { meta: { type: q.type, options: q.options ?? 4, labels: 'letters' as const, section: q.section ?? '', sure: true, ...(q.answer ? { answer: [q.answer] } : {}), ...content(q, q.type, page) } }
           : {}),
       });
     }

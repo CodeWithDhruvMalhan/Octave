@@ -6,9 +6,11 @@ import { routes } from '@/lib/exam/routes';
 import { useEffect, useState } from 'react';
 import { parseNumericKey } from '@/lib/exam/keys';
 import { timeLeft } from '@/lib/exam/session';
-import { LETTERS, PRESETS, type ExamConfig, type Key, type Marking, type Paper, type QType } from '@/lib/exam/types';
+import { LETTERS, PRESETS, type ExamConfig, type Key, type Marking, type Paper, type QType, type Question } from '@/lib/exam/types';
 import { IconButton, Toggle } from './ui';
 import { loadAttempts, useData } from './data';
+import { parseRich } from '@/lib/exam/maths';
+import { Rich } from './MathText';
 
 export const optionName = (letter: string, labels: Paper['labels']) =>
   labels === 'numbers' ? String(LETTERS.indexOf(letter as 'A') + 1) : letter;
@@ -83,6 +85,50 @@ export function QuestionImage({ image, width, alt }: { image: Blob; width: numbe
         {url && <img src={url} alt={alt} style={{ width: `${ZOOMS[zoom]! * 100}%`, maxWidth: `${width * ZOOMS[zoom]!}px` }} onDoubleClick={() => setZoom(zoom ? 0 : 2)} />}
       </div>
     </figure>
+  );
+}
+
+function Figure({ image, width }: { image: Blob; width: number }) {
+  const url = useBlobUrl(image);
+  return url ? <img src={url} alt="Diagram for this question" style={{ maxWidth: `min(100%, ${width}px)` }} /> : null;
+}
+
+/**
+ * The question as real text with its diagrams. Falls back to the picture of the printed question when there
+ * is no text or some maths cannot be drawn faithfully; the student can also switch to the original.
+ */
+export function QuestionView({ question, labels, alt }: { question: Question; labels: Paper['labels']; alt: string }) {
+  const [original, setOriginal] = useState(false);
+  const stem = question.text ? parseRich(question.text) : null;
+  const choices = (question.choices ?? []).map(parseRich);
+  const count = question.type === 'numeric' ? 0 : question.options;
+  const usable = stem && choices.every(Boolean) && choices.length === count;
+  const picture = <QuestionImage image={question.image} width={question.width} alt={alt} />;
+  if (!usable) return picture;
+  return (
+    <div className="q-view">
+      <button type="button" className="xbtn small" aria-pressed={original} onClick={() => setOriginal(!original)}>
+        {original ? 'Show as text' : 'Show original'}
+      </button>
+      {original ? (
+        picture
+      ) : (
+        <div className="q-text">
+          <Rich parts={stem} />
+          {question.figures?.map((f, i) => <Figure key={i} image={f.image} width={f.width} />)}
+          {choices.length > 0 && (
+            <ul>
+              {choices.map((c, i) => (
+                <li key={i}>
+                  <strong>({optionName(LETTERS[i]!, labels)})</strong>
+                  <Rich parts={c!} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
