@@ -297,11 +297,20 @@
 .ps .wipe-info em { margin-left: 0.5rem; font-style: normal; font-size: 0.72rem; padding: 0.05rem 0.5rem; border-radius: 99px; background: color-mix(in srgb, var(--ac) 16%, transparent); color: var(--ac); }
 .ps .wipe-info .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--tx2); margin-right: 0.45rem; }
 .ps .wipe-info .dot.on { background: #22a06b; }
-.ps .eswitch { appearance: none; flex: none; width: 48px; height: 28px; border-radius: 99px; background: color-mix(in srgb, var(--tx2) 35%, var(--card)); position: relative; cursor: pointer; transition: background 0.15s; margin: 0; }
-.ps .eswitch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.3); transition: transform 0.15s; }
-.ps .eswitch:checked { background: var(--ac); }
-.ps .eswitch:checked::after { transform: translateX(20px); }
+.ps .eswitch { appearance: none; -webkit-appearance: none; flex: none; width: 56px; height: 32px; border-radius: 99px; background: color-mix(in srgb, var(--tx2) 30%, var(--card)); border: 1px solid color-mix(in srgb, var(--tx2) 35%, var(--bd)); position: relative; cursor: pointer; transition: background 0.2s ease, border-color 0.2s ease; margin: 0; -webkit-tap-highlight-color: transparent; }
+/* OFF / ON text so the state is clear without relying on colour alone */
+.ps .eswitch::before { content: "OFF"; position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font: 700 0.62rem/1 system-ui, sans-serif; letter-spacing: 0.04em; color: var(--tx2); transition: opacity 0.15s; }
+.ps .eswitch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.35); transition: transform 0.2s cubic-bezier(0.3, 0.7, 0.4, 1), width 0.12s ease; }
+.ps .eswitch:active::after { width: 28px; }
+.ps .eswitch:checked { background: var(--ac); border-color: var(--ac); }
+.ps .eswitch:checked::before { content: "ON"; right: auto; left: 9px; color: #fff; }
+.ps .eswitch:checked::after { transform: translateX(24px); }
+.ps .eswitch:checked:active::after { transform: translateX(20px); }
+.ps .eswitch:disabled { opacity: 0.45; cursor: not-allowed; }
 .ps .eswitch:focus-visible { outline: 3px solid color-mix(in srgb, var(--ac) 55%, transparent); outline-offset: 2px; }
+.ps .erow-main:hover .eswitch:not(:checked):not(:disabled) { background: color-mix(in srgb, var(--tx2) 42%, var(--card)); }
+.ps .erow.on > .erow-main strong { color: var(--ac); }
+@media (prefers-reduced-motion: reduce) { .ps .eswitch, .ps .eswitch::after { transition: none; } }
 .ps .echoices { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.3rem; padding: 0.3rem; border: 1px solid var(--bd); border-radius: 14px; background: var(--bg2); }
 .ps .echoices button { border: 0; background: transparent; border-radius: 10px; padding: 0.5rem 0.4rem; min-height: 40px; font-size: 0.88rem; color: var(--tx2); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2; }
 .ps .echoices button small { font-size: 0.7rem; opacity: 0.8; }
