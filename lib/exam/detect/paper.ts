@@ -19,6 +19,8 @@ export interface MarkerMeta {
   sure: boolean;
   /** answer taken from the key that belongs to this very question (needed when numbers restart per subject) */
   answer?: string[];
+  /** the question as text, when the AI wrote it out */
+  text?: string;
 }
 
 export interface Marker {

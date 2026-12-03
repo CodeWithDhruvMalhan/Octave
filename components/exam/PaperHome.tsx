@@ -14,6 +14,7 @@ import { moveItem, useJob } from './ui';
 import { errorText, toast } from './ui';
 import { loadLibrary, useData } from './data';
 import { ResumeBanner } from './parts';
+import { AiKeyCard } from './AiKeyCard';
 
 const STATUS = { questions: 'Check the questions', answers: 'Check the answers', ready: 'Ready' } as const;
 
@@ -39,6 +40,7 @@ export default function PaperHome() {
   const [files, setFiles] = useState<File[]>([]);
   // Does the uploaded PDF hold the questions? When it is only answers or solutions, the questions come as a second upload.
   const [hasQuestions, setHasQuestions] = useState(true);
+  const [aiEveryPage, setAiEveryPage] = useState(false);
   const [questionFiles, setQuestionFiles] = useState<File[]>([]);
   const [confirming, setConfirming] = useState<string | null>(null);
   const job = useJob();
@@ -62,7 +64,7 @@ export default function PaperHome() {
     job.run(async (signal, onProgress) => {
       // questions first, then the answer file: the reader treats the last files as the key
       const ordered = hasQuestions ? files : [...questionFiles, ...files];
-      const { images, detection, ai, reader } = await readPaper(ordered, onProgress, signal, { keyFileCount: hasQuestions ? 0 : files.length });
+      const { images, detection, ai, reader } = await readPaper(ordered, onProgress, signal, { keyFileCount: hasQuestions ? 0 : files.length, aiEveryPage });
       const id = newId();
       const now = Date.now();
       const paper: Paper = {
@@ -157,6 +159,8 @@ export default function PaperHome() {
           </ul>
         </>
       )}
+
+      {!job.busy && <AiKeyCard everyPage={aiEveryPage} onEveryPage={setAiEveryPage} />}
 
       <section>
         <h2 className="sub">Your papers</h2>

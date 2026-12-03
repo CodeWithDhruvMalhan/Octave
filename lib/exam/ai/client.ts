@@ -1,11 +1,14 @@
 /** Browser side: sends page pictures to the AI route a few at a time, retrying when the service is busy. */
 import { newCanvas, throwIfAborted } from '../files';
 import type { AiPage } from './parse';
+import { AiBusy, AiKeyError, loadSetup, readPageWithKey } from './providers';
 
 export class AiUnavailable extends Error {}
 
 const LONG_SIDE = 1600;
 const PARALLEL = 4;
+/** free keys have small per-minute limits, so a student's own key reads fewer pages at once */
+const PARALLEL_OWN_KEY = 2;
 const TRIES = 4;
 
 async function encode(page: Blob): Promise<string> {
@@ -25,7 +28,24 @@ const sleep = (ms: number, signal: AbortSignal) =>
     signal.addEventListener('abort', () => (clearTimeout(timer), reject(new DOMException('Cancelled', 'AbortError'))), { once: true });
   });
 
+/** With the student's own key the page goes straight to their AI provider and costs the site nothing. */
+async function readOneWithKey(image: string, signal: AbortSignal): Promise<AiPage> {
+  const setup = loadSetup()!;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await readPageWithKey(setup, image, signal);
+    } catch (error) {
+      if (signal.aborted) throw error;
+      if (error instanceof AiKeyError) throw new AiUnavailable(error.message);
+      if (attempt >= TRIES + 2) throw new AiUnavailable('busy');
+      const asked = error instanceof AiBusy ? error.retryAfter : 0;
+      await sleep(Math.min(30_000, (asked > 0 ? asked * 1000 : 2000 * 2 ** attempt) + Math.random() * 800), signal);
+    }
+  }
+}
+
 async function readOne(image: string, signal: AbortSignal): Promise<AiPage> {
+  if (loadSetup()) return readOneWithKey(image, signal);
   for (let attempt = 1; ; attempt++) {
     let response: Response;
     try {
@@ -63,6 +83,6 @@ export async function readPagesWithAi(pages: Blob[], signal: AbortSignal, onProg
     }
   };
   onProgress(0, pages.length);
-  await Promise.all(Array.from({ length: Math.min(PARALLEL, pages.length) }, worker));
+  await Promise.all(Array.from({ length: Math.min(loadSetup() ? PARALLEL_OWN_KEY : PARALLEL, pages.length) }, worker));
   return out;
 }

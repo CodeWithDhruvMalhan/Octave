@@ -41,6 +41,8 @@ export interface ReadResult {
 export interface ReadOptions {
   /** the last this many files are the answer key or solutions, not part of the paper */
   keyFileCount?: number;
+  /** read every page with the AI (the student's own key), even when the PDF has text. Best for scans and heavy maths */
+  aiEveryPage?: boolean;
 }
 
 /** Text of every page, or null when any page has no usable text (a scan or a photo). */
@@ -97,7 +99,7 @@ export async function readPaper(
       }
     }
     throwIfAborted(signal);
-    if (fromText && fromText.confidence === 'high') {
+    if (fromText && fromText.confidence === 'high' && !options.aiEveryPage) {
       return { images, detection: fromText.detection, ai: 'not needed', reader: 'text', notes: fromText.notes };
     }
 
@@ -118,7 +120,7 @@ export async function readPaper(
       imageAnalyses = analyses;
     }
     const local = assembleWithKeyFiles(imageAnalyses, keySources ? keyFrom : Infinity);
-    if (!needsAi(local)) return { images, detection: local, ai: 'not needed', reader: 'picture', notes: [] };
+    if (!options.aiEveryPage && !needsAi(local)) return { images, detection: local, ai: 'not needed', reader: 'picture', notes: [] };
     try {
       const pages = await readPagesWithAi(images, signal, onProgress);
       return { images, detection: applyAi(local, pages), ai: 'used', reader: 'picture', notes: [] };
@@ -283,6 +285,7 @@ export function buildQuestions(paper: Paper, markers: Marker[], key: Detection['
       // the reader worked out the kind of question from the question itself; the key only fills in the answer
       let question: Question = { id: marker.id, num: marker.num, section: meta.section, type: meta.type, options: meta.options, answer: [], ...crop };
       if (meta.answer) question = applyAnswer(question, meta.answer, digits);
+      if (meta.text) question = { ...question, text: meta.text };
       questions.push({ ...question, unsure: !meta.sure || undefined });
       continue;
     }

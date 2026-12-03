@@ -300,3 +300,6 @@ body.exam-open { overflow: hidden; }
 .kind legend { font-weight: 600; margin-bottom: 0.5rem; padding: 0; }
 .kind label { display: flex; gap: 0.5rem; align-items: baseline; flex-wrap: wrap; cursor: pointer; }
 .stack { display: grid; gap: 0.5rem; margin-bottom: 1rem; }
+
+.notice.stuck { border-color: #d97706; background: color-mix(in srgb, #f59e0b 14%, var(--card, #fff)); }
+.notice.stuck p { margin: 0 0 0.5rem; font-weight: 600; }

@@ -38,6 +38,9 @@ export default function Runner({ id }: { id: string }) {
   const [now, setNow] = useState(Date.now);
   const [asking, setAsking] = useState(false);
   const [palette, setPalette] = useState(false);
+  // how long the open question has been on screen, for the optional "you are stuck" alert
+  const stay = useRef({ index: -1, since: Date.now() });
+  const [stuck, setStuck] = useState(false);
   const live = useRef<Attempt | null>(null);
   const questionTop = useRef<HTMLDivElement>(null);
 
@@ -118,6 +121,11 @@ export default function Runner({ id }: { id: string }) {
       setNow(t);
       const p = phase(a, t);
       if (p === 'over') return void finish(true);
+      const limit = (a.config.stayAlertMinutes ?? 0) * 60_000;
+      if (stay.current.index !== a.current || p !== 'writing') {
+        stay.current = { index: a.current, since: t };
+        setStuck(false);
+      } else if (limit > 0 && t - stay.current.since >= limit) setStuck(true);
       if ((last === 'reading' && p === 'writing') || t - saved > 15_000) {
         saved = t;
         apply(spend);
@@ -208,6 +216,35 @@ export default function Runner({ id }: { id: string }) {
 
       <div className="exam-body">
         <div className="exam-question" ref={questionTop}>
+          {stuck && !reading && (
+            <div className="notice stuck" role="alert">
+              <p>
+                You have spent {attempt.config.stayAlertMinutes} minutes on this question. Mark it for review and move on, then come back if time is left.
+              </p>
+              <div className="row">
+                <button
+                  type="button"
+                  className="xbtn small primary"
+                  onClick={() => {
+                    if (!response.marked) apply((a, t) => toggleMark(a, t));
+                    open(Math.min(count - 1, current + 1));
+                  }}
+                >
+                  Mark for review and go to next
+                </button>
+                <button
+                  type="button"
+                  className="xbtn small"
+                  onClick={() => {
+                    stay.current = { index: current, since: Date.now() };
+                    setStuck(false);
+                  }}
+                >
+                  Keep working
+                </button>
+              </div>
+            </div>
+          )}
           {reading && <p className="notice">Reading time: look through the questions. Answers unlock when it ends, or when you choose Start answering.</p>}
           {sections.length > 1 && (
             <nav className="segmented" aria-label="Sections">
@@ -231,7 +268,7 @@ export default function Runner({ id }: { id: string }) {
           </div>
           {question ? (
             <>
-              <QuestionImage key={`${current}`} image={question.image} width={question.width} alt={`Question ${current + 1}, shown as printed on the paper`} />
+              <QuestionImage key={`${current}`} image={question.image} width={question.width} alt={question.text ? `Question ${current + 1}: ${question.text}` : `Question ${current + 1}, shown as printed on the paper`} />
               <div className="answer">
                 {question.type === 'numeric' ? (
                   <NumericAnswer key={current} value={response.value[0] ?? ''} disabled={reading} onChange={(v) => apply((a, t) => setValue(a, v, t))} />
