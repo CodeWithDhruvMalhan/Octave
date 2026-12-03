@@ -24,6 +24,8 @@ export interface Question extends Key {
   section: string;
   /** the answer was read from the scan but should be checked */
   unsure?: boolean;
+  /** the question as text (maths written with symbols such as ∫ or √), read by the AI; used as the picture's description */
+  text?: string;
   image: Blob;
   width: number;
   height: number;
@@ -42,6 +44,8 @@ export interface ExamConfig {
   minutes: number;
   /** 0 means no reading time */
   readingMinutes: number;
+  /** warn when one question has been open this many minutes (the student's choice). 0 or missing means off */
+  stayAlertMinutes?: number;
   marking: Marking;
 }
 

@@ -63,7 +63,7 @@ export default function JpgToPdf() {
             />
           )}
           <Slider label="Margin" min={0} max={30} value={o.marginMm} format={(v) => `${v} mm`} onChange={(marginMm) => set({ marginMm })} />
-          <p className="muted">Need to whiten shadows in photos of pages? Use Clean notes with the Scan or photo preset.</p>
+          <p className="muted">Need to whiten shadows in photos of pages? Use Clean notes with the Phone photo look.</p>
           <JobPanel job={job} label="Create PDF" onRun={run} disabled={loading} />
         </div>
       )}

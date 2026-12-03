@@ -65,7 +65,7 @@ export default function Header() {
               <Link className="btn hide-m" href="/login">
                 Sign in
               </Link>
-              <Link className="btn pri hide-m" href="/login?mode=signup">
+              <Link className="btn pri hide-m" href="/login">
                 Start Free Trial
               </Link>
               <button
@@ -95,7 +95,7 @@ export default function Header() {
         <Link href="/login" onClick={close}>
           Sign in
         </Link>
-        <Link className="btn pri" href="/login?mode=signup" onClick={close}>
+        <Link className="btn pri" href="/login" onClick={close}>
           Start Free Trial
         </Link>
       </div>

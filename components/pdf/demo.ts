@@ -57,7 +57,7 @@ export function demoSlides() {
   cached ??= (async () => {
     const canvas = drawSlide();
     const before = canvas.toDataURL('image/png');
-    await filterCanvas(canvas, presetById('bright').settings);
+    await filterCanvas(canvas, presetById('lecture').settings);
     return { before, after: canvas.toDataURL('image/png') };
   })();
   return cached;
