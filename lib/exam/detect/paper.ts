@@ -5,6 +5,22 @@ import type { PageAnalysis } from './page';
 
 export type PageRole = 'questions' | 'key' | 'skip';
 
+/**
+ * What the reader worked out about a question from its own text (or from the AI), kept with its marker so
+ * the type is never a blind default. `sure` is false when the type was a best guess the student should check.
+ */
+export interface MarkerMeta {
+  type: 'single' | 'multiple' | 'numeric';
+  options: 4 | 5;
+  /** how the options are printed on the paper */
+  labels: 'letters' | 'numbers';
+  /** short label such as "Physics Section B", or '' */
+  section: string;
+  sure: boolean;
+  /** answer taken from the key that belongs to this very question (needed when numbers restart per subject) */
+  answer?: string[];
+}
+
 export interface Marker {
   id: string;
   page: number;
@@ -13,6 +29,7 @@ export interface Marker {
   /** 'stop' ends the question above without starting a new one */
   type: 'question' | 'stop';
   num: number;
+  meta?: MarkerMeta;
 }
 
 /** A full-width banner; what is below it flows separately from what is above it. */

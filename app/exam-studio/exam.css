@@ -295,3 +295,8 @@ body.exam-open { overflow: hidden; }
   .xs .exam-foot { gap: 0.35rem; padding-inline: 0.5rem; }
   .xs .exam-foot .xbtn { padding-inline: 0.65rem; font-size: 0.9rem; }
 }
+
+.kind { border: 0; padding: 0; margin: 0 0 1rem; display: grid; gap: 0.5rem; }
+.kind legend { font-weight: 600; margin-bottom: 0.5rem; padding: 0; }
+.kind label { display: flex; gap: 0.5rem; align-items: baseline; flex-wrap: wrap; cursor: pointer; }
+.stack { display: grid; gap: 0.5rem; margin-bottom: 1rem; }

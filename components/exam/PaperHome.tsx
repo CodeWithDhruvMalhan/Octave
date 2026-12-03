@@ -17,9 +17,29 @@ import { ResumeBanner } from './parts';
 
 const STATUS = { questions: 'Check the questions', answers: 'Check the answers', ready: 'Ready' } as const;
 
+/** The one question asked before reading: does this PDF contain the questions, or only the answers? */
+function PaperKind({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <fieldset className="kind">
+      <legend>Does this PDF include the questions?</legend>
+      <label>
+        <input type="radio" name="kind" checked={value} onChange={() => onChange(true)} /> Yes, it has the questions
+        <span className="muted"> (answers may be in it too)</span>
+      </label>
+      <label>
+        <input type="radio" name="kind" checked={!value} onChange={() => onChange(false)} /> No, it only has answers or solutions
+        <span className="muted"> (I will add the question paper)</span>
+      </label>
+    </fieldset>
+  );
+}
+
 export default function PaperHome() {
   const router = useRouter();
   const [files, setFiles] = useState<File[]>([]);
+  // Does the uploaded PDF hold the questions? When it is only answers or solutions, the questions come as a second upload.
+  const [hasQuestions, setHasQuestions] = useState(true);
+  const [questionFiles, setQuestionFiles] = useState<File[]>([]);
   const [confirming, setConfirming] = useState<string | null>(null);
   const job = useJob();
   const library = useData(loadLibrary, 'papers');
@@ -31,14 +51,23 @@ export default function PaperHome() {
     good.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     setFiles((old) => [...old, ...good]);
   };
+  const addQuestions = (list: File[]) => {
+    const good = list.filter((f) => isPdf(f) || isImage(f));
+    if (good.length < list.length) toast('Only PDFs and pictures can be read.', 'error');
+    good.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    setQuestionFiles((old) => [...old, ...good]);
+  };
+  const needsQuestions = !hasQuestions && !questionFiles.length;
   const read = () =>
     job.run(async (signal, onProgress) => {
-      const { images, detection, ai } = await readPaper(files, onProgress, signal);
+      // questions first, then the answer file: the reader treats the last files as the key
+      const ordered = hasQuestions ? files : [...questionFiles, ...files];
+      const { images, detection, ai, reader } = await readPaper(ordered, onProgress, signal, { keyFileCount: hasQuestions ? 0 : files.length });
       const id = newId();
       const now = Date.now();
       const paper: Paper = {
         id,
-        name: baseName(files[0]!.name).slice(0, 80),
+        name: baseName(ordered[0]!.name).slice(0, 80),
         created: now,
         updated: now,
         status: 'questions',
@@ -47,6 +76,7 @@ export default function PaperHome() {
         config: PRESETS[0]!.config,
       };
       await savePaper(paper, { paperId: id, images, layout: detection.pages, markers: detection.markers, key: [...detection.key.values()], clean: true });
+      if (reader === 'text' && !hasQuestions && !detection.key.size) toast('No answers were found in the answer file. You can enter them in the next steps.', 'error');
       if (ai === 'used') toast('Some pages were hard to read on this device, so an AI service helped. Please check the questions and answers.');
       else if (ai === 'unavailable' && !detection.guessed) toast('Some questions or answers may be missing. Please check them.', 'error');
       if (detection.guessed) toast('Question numbers could not be read, so starts were guessed. Please check them.', 'error');
@@ -55,7 +85,7 @@ export default function PaperHome() {
 
   const papers = library.data?.papers;
   return (
-    <ToolPage title="Paper to CBT" blurb="Turn a question paper into a timed, computer style test. It is read on this device. Only if a paper is hard to read, its page pictures are sent to an AI service to help.">
+    <ToolPage title="Paper to CBT" blurb="Turn a question paper into a timed, computer style test. Digital PDFs are read on this device from their own text, so no AI is needed. Only scans that are hard to read can use your own AI key.">
       <ResumeBanner />
 
       {job.busy ? (
@@ -69,7 +99,27 @@ export default function PaperHome() {
         </div>
       ) : files.length ? (
         <section className="xcard">
-          <h2>Pages in order</h2>
+          <PaperKind value={hasQuestions} onChange={setHasQuestions} />
+          {!hasQuestions && (
+            <div className="stack">
+              <h2>Question paper</h2>
+              {questionFiles.length ? (
+                <ol className="files">
+                  {questionFiles.map((f, i) => (
+                    <li key={`${f.name}-${i}`}>
+                      <span className="meta">
+                        <strong>{f.name}</strong>
+                        <span className="muted">{formatBytes(f.size)}</span>
+                      </span>
+                      <IconButton icon="close" label={`Remove ${f.name}`} onClick={() => setQuestionFiles(questionFiles.filter((_, k) => k !== i))} />
+                    </li>
+                  ))}
+                </ol>
+              ) : null}
+              <FileDrop compact={questionFiles.length > 0} title={questionFiles.length ? 'Add more pages' : 'Choose the question paper'} hint="The PDF or photos that contain the questions." onFiles={addQuestions} />
+            </div>
+          )}
+          <h2>{hasQuestions ? 'Pages in order' : 'Answer key or solutions'}</h2>
           <ol className="files">
             {files.map((f, i) => (
               <li key={`${f.name}-${i}`}>
@@ -84,7 +134,7 @@ export default function PaperHome() {
             ))}
           </ol>
           <div className="row">
-            <button type="button" className="xbtn primary big" onClick={read}>
+            <button type="button" className="xbtn primary big" onClick={read} disabled={needsQuestions}>
               Read question paper
             </button>
             <FileDrop compact title="Add more pages" onFiles={add} />
@@ -92,7 +142,14 @@ export default function PaperHome() {
         </section>
       ) : (
         <>
-          <FileDrop title="Choose a question paper" hint={`A PDF, or photos of each page. Include the answer key pages to get marks. Up to ${MAX_PAGES} pages.`} onFiles={add} />
+          <section className="xcard">
+            <PaperKind value={hasQuestions} onChange={setHasQuestions} />
+          </section>
+          <FileDrop
+            title={hasQuestions ? 'Choose a question paper' : 'Choose the answers or solutions'}
+            hint={hasQuestions ? `A PDF, or photos of each page. Include the answer key pages to get marks. Up to ${MAX_PAGES} pages.` : 'You will add the question paper next.'}
+            onFiles={add}
+          />
           <ul className="tips">
             <li>Photograph pages upright, flat and in good light.</li>
             <li>Questions should be numbered, in one or two columns.</li>
