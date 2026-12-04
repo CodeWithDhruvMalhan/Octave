@@ -32,21 +32,20 @@ export function AiKeyCard({ everyPage, onEveryPage }: { everyPage: boolean; onEv
   const remove = () => {
     saveSetup(null);
     setSaved(null);
-    onEveryPage(false);
   };
 
   return (
     <section className="xcard aikey">
-      <h2>AI reading (optional, your own key)</h2>
+      <h2>AI reading</h2>
+      <label className="check">
+        <input type="checkbox" checked={everyPage} onChange={(e) => onEveryPage(e.target.checked)} /> Turn questions into text with AI
+        <span className="muted"> (only diagrams stay as pictures)</span>
+      </label>
       {saved ? (
         <>
           <p>
             Using your <strong>{PROVIDERS.find((p) => p.id === saved.provider)!.name}</strong> key. It is saved only in this browser.
           </p>
-          <label className="check">
-            <input type="checkbox" checked={everyPage} onChange={(e) => onEveryPage(e.target.checked)} /> Turn questions into text with AI
-            <span className="muted"> (only diagrams stay as pictures; uses your AI quota)</span>
-          </label>
           <div className="row">
             <button type="button" className="xbtn small" onClick={() => setOpen(!open)}>
               Change key
@@ -58,7 +57,7 @@ export function AiKeyCard({ everyPage, onEveryPage }: { everyPage: boolean; onEv
         </>
       ) : (
         <>
-          <p className="muted">Without a key, questions are shown as pictures of the paper. To turn them into text, with maths such as ∫ and √, add a free Gemini key. Nothing is sent to Octave&apos;s server.</p>
+          <p className="muted">Pages are read by Octave&apos;s AI service when it is available. You can add your own free Gemini key instead; pages then go only to Google.</p>
           <button type="button" className="xbtn small" onClick={() => setOpen(!open)}>
             {open ? 'Close' : 'Add my AI key'}
           </button>

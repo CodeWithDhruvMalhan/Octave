@@ -8,7 +8,7 @@ export type QType = 'single' | 'multiple' | 'numeric';
 
 export interface Key {
   type: QType;
-  options: 4 | 5;
+  options: 2 | 3 | 4 | 5;
   /**
    * single: accepted letters (usually one). multiple: the full correct set.
    * numeric: accepted values or ranges ("2..3"). ["*"] gives everyone the marks.

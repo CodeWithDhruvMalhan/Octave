@@ -6,6 +6,7 @@ import type { PageAnalysis } from './detect/page';
 import { assemblePaper, buildRegions, type Detection, type Marker, type MarkerMeta, type PageLayout } from './detect/paper';
 import { applyAnswer, usesNumberLabels } from './keys';
 import { AiUnavailable, readPagesWithAi } from './ai/client';
+import { growBox, inkRows, snapToGap } from './crop';
 import { addAiContent, applyAi, needsAi } from './ai/merge';
 import { readStructure, type TPage } from './reader/structure';
 import type { KeyEntry } from './detect/key';
@@ -36,12 +37,16 @@ export interface ReadResult {
   /** how the structure was found: from the text inside the PDF, or from the page pictures */
   reader: 'text' | 'picture';
   notes: string[];
+  /** why the AI could not be used */
+  aiProblem?: string;
+  /** pages the AI failed on, so their questions stay pictures */
+  aiMissed?: number;
 }
 
 export interface ReadOptions {
   /** the last this many files are the answer key or solutions, not part of the paper */
   keyFileCount?: number;
-  /** read every page with the AI (the student's own key), even when the PDF has text. Best for scans and heavy maths */
+  /** read every page with the AI so each question becomes text. On unless set to false */
   aiEveryPage?: boolean;
 }
 
@@ -101,13 +106,13 @@ export async function readPaper(
     throwIfAborted(signal);
     if (fromText && fromText.confidence === 'high') {
       const found = { images, detection: fromText.detection, reader: 'text' as const, notes: fromText.notes };
-      if (!options.aiEveryPage) return { ...found, ai: 'not needed' };
+      if (options.aiEveryPage === false) return { ...found, ai: 'not needed' };
       try {
         const pages = await readPagesWithAi(images, signal, onProgress);
-        return { ...found, detection: addAiContent(fromText.detection, pages), ai: 'used' };
+        return { ...found, detection: addAiContent(fromText.detection, pages), ai: 'used', aiMissed: pages.filter((p) => !p).length };
       } catch (error) {
         if (!(error instanceof AiUnavailable)) throw error;
-        return { ...found, ai: 'unavailable' };
+        return { ...found, ai: 'unavailable', aiProblem: error.message };
       }
     }
 
@@ -128,14 +133,14 @@ export async function readPaper(
       imageAnalyses = analyses;
     }
     const local = assembleWithKeyFiles(imageAnalyses, keySources ? keyFrom : Infinity);
-    if (!options.aiEveryPage && !needsAi(local)) return { images, detection: local, ai: 'not needed', reader: 'picture', notes: [] };
+    if (options.aiEveryPage === false && !needsAi(local)) return { images, detection: local, ai: 'not needed', reader: 'picture', notes: [] };
     try {
       const pages = await readPagesWithAi(images, signal, onProgress);
-      return { images, detection: applyAi(local, pages), ai: 'used', reader: 'picture', notes: [] };
+      return { images, detection: applyAi(local, pages), ai: 'used', reader: 'picture', notes: [], aiMissed: pages.filter((p) => !p).length };
     } catch (error) {
       // a cancelled job stays cancelled; any other failure keeps the on-device result
       if (!(error instanceof AiUnavailable)) throw error;
-      return { images, detection: local, ai: 'unavailable', reader: 'picture', notes: [] };
+      return { images, detection: local, ai: 'unavailable', reader: 'picture', notes: [], aiProblem: error.message };
     }
   } finally {
     sources.forEach((s) => s.destroy());
@@ -234,11 +239,17 @@ export async function cutQuestions(
   /** A diagram, with a little space so that labels at its edge are not clipped. */
   const cutFigure = async ({ page, box: [y0, x0, y1, x1] }: NonNullable<MarkerMeta['figures']>[number]): Promise<Picture> => {
     const source = await load(page);
-    const pad = 8;
-    const x = Math.max(0, Math.floor((x0 / 1000) * source.width) - pad);
-    const y = Math.max(0, Math.floor((y0 / 1000) * source.height) - pad);
-    const w = Math.min(source.width, Math.ceil((x1 / 1000) * source.width) + pad) - x;
-    const h = Math.min(source.height, Math.ceil((y1 / 1000) * source.height) + pad) - y;
+    const left = Math.max(0, Math.floor((x0 / 1000) * source.width));
+    const top = Math.max(0, Math.floor((y0 / 1000) * source.height));
+    const rough = {
+      x: left,
+      y: top,
+      w: Math.min(source.width, Math.ceil((x1 / 1000) * source.width)) - left,
+      h: Math.min(source.height, Math.ceil((y1 / 1000) * source.height)) - top,
+    };
+    const data = source.getContext('2d')!.getImageData(0, 0, source.width, source.height).data;
+    // the AI's box can slice a label or an axis: widen it until its edges are clear of ink
+    const { x, y, w, h } = growBox(data, source.width, source.height, rough);
     const canvas = newCanvas(w, h);
     canvas.getContext('2d')!.drawImage(source, x, y, w, h, 0, 0, w, h);
     const picture = { image: await canvasToBlob(canvas), width: w, height: h };
@@ -247,15 +258,20 @@ export async function cutQuestions(
   };
 
   const regions = buildRegions(layout, markers);
+  const starts = new Set(regions.flatMap((r) => r.segments.slice(0, 1).map((s) => `${s.page}:${s.x}:${Math.round(s.y)}`)));
   const out = new Map<string, Crop>();
   for (const [index, region] of regions.entries()) {
     const parts: HTMLCanvasElement[] = [];
     for (const s of region.segments) {
       const page = await load(s.page);
       const x = Math.max(0, Math.round(s.x));
-      const y = Math.max(0, Math.round(s.y));
       const w = Math.min(page.width - x, Math.round(s.w));
-      const h = Math.min(page.height - y, Math.round(s.h));
+      // an integral or a fraction can stand taller than the question number, so cut in the blank space above it
+      const rows = inkRows(page.getContext('2d')!.getImageData(x, 0, w, page.height).data, w, page.height);
+      const y = snapToGap(rows, Math.max(0, Math.round(s.y)));
+      // where this question ends at the next one's start, both cut at the same place
+      const end = Math.round(s.y + s.h);
+      const h = (starts.has(`${s.page}:${s.x}:${end}`) ? snapToGap(rows, end) : Math.min(page.height, end)) - y;
       if (w < 8 || h < 8) continue;
       const data = page.getContext('2d')!.getImageData(x, y, w, h).data;
       const box = inkBox(data, w, h, clean ? 170 : 120);

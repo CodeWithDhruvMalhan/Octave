@@ -4,12 +4,22 @@ export type AiRole = 'instructions' | 'questions' | 'answer_key' | 'solutions' |
 export const AI_ROLES: AiRole[] = ['instructions', 'questions', 'answer_key', 'solutions', 'other'];
 
 /** A diagram on the page: [ymin, xmin, ymax, xmax], each 0..1000. */
+export type OptionCount = 2 | 3 | 4 | 5;
 export type Figure = [number, number, number, number];
+
+/** Part of a question as text, with its diagrams. */
+export interface AiPart {
+  text: string;
+  choices: string[];
+  figures: Figure[];
+}
 
 export interface AiPage {
   role: AiRole;
+  /** the rest of the previous page's last question, found at the top of this page */
+  continued?: AiPart;
   /** Questions that start on this page. x and y are where the printed number sits, 0..1000 across the page. */
-  questions: { num: number; x: number; y: number; type?: 'single' | 'multiple' | 'numeric'; options?: 4 | 5; section?: string; text?: string; choices?: string[]; figures?: Figure[]; answer?: string }[];
+  questions: { num: number; x: number; y: number; type?: 'single' | 'multiple' | 'numeric'; options?: OptionCount; partial?: boolean; section?: string; text?: string; choices?: string[]; figures?: Figure[]; answer?: string }[];
   key: { num: number; answer: string }[];
 }
 
@@ -35,13 +45,38 @@ function readFigures(value: unknown): Figure[] | null {
   return out;
 }
 
+/** LaTeX commands that start like a JSON escape (\b \f \n \r \t), so a model's single backslash would be lost. */
+const AMBIGUOUS = new Set(
+  'bar because begin beta big bigcap bigcup bigg binom bmod bot boxed bullet flat forall frac nabla ne nearrow neg neq ngeq ni nleq nmid not notin nu rangle rceil rfloor rho right rightarrow rightleftharpoons tan tanh tau text textbf textit textrm tfrac therefore theta tilde times to top triangle'.split(' '),
+);
+
+/** Doubles the backslashes of LaTeX that the model forgot to escape, so \frac and \int survive JSON.parse. */
+export function repairJson(text: string): string {
+  return text.replace(/\\\\|\\u[0-9a-fA-F]{4}|\\([a-zA-Z]+)|\\([\s\S])/g, (all, word: string | undefined, other: string | undefined) => {
+    if (word) return /^[bfnrt]/.test(word) && !AMBIGUOUS.has(word) ? all : `\\${all}`;
+    return other !== undefined && other !== '"' && other !== '/' ? `\\${all}` : all;
+  });
+}
+
+/** The text, options and diagrams of a question. Null when anything is missing or damaged. */
+function readPart(value: unknown): AiPart | null {
+  const item = (value ?? {}) as { text?: unknown; choices?: unknown; figures?: unknown };
+  const figures = readFigures(item.figures);
+  const text = typeof item.text === 'string' ? item.text.trim() : '';
+  const raw = Array.isArray(item.choices) ? item.choices : [];
+  const choices = raw.map((c) => (typeof c === 'string' ? c.trim() : ''));
+  const damaged = /[\b\f]/.test([text, ...choices].join(' '));
+  if (damaged || figures === null || text.length > 6000 || choices.some((c) => !c || c.length > 1500)) return null;
+  return text || choices.length || figures.length ? { text, choices, figures } : null;
+}
+
 const clamp = (n: unknown, lo: number, hi: number) => (typeof n === 'number' && Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : null);
 
 /** Accepts only well formed data, whatever the model wrote. Returns null when the page is unusable. */
 export function parseAiPage(text: string): AiPage | null {
   let data: unknown;
   try {
-    data = JSON.parse(text);
+    data = JSON.parse(repairJson(text));
   } catch {
     return null;
   }
@@ -53,7 +88,7 @@ export function parseAiPage(text: string): AiPage | null {
   const questions: AiPage['questions'] = [];
   const seen = new Set<number>();
   for (const q of Array.isArray(d.questions) ? d.questions.slice(0, 120) : []) {
-    const item = q as { choices?: unknown; figures?: unknown; complete?: unknown; num?: unknown; box_2d?: unknown; type?: unknown; options?: unknown; section?: unknown; text?: unknown; answer?: unknown };
+    const item = q as { complete?: unknown; num?: unknown; box_2d?: unknown; type?: unknown; options?: unknown; section?: unknown; answer?: unknown };
     const box = Array.isArray(item.box_2d) ? item.box_2d : [];
     const num = clamp(item.num, 1, 500);
     const ymin = clamp(box[0], 0, 1000);
@@ -62,22 +97,18 @@ export function parseAiPage(text: string): AiPage | null {
     if (num === null || !Number.isInteger(num) || ymin === null || xmin === null || xmax === null || seen.has(num)) continue;
     seen.add(num);
     // Text replaces the picture only when all of it is there: never shortened, never missing a diagram or option.
-    const figures = readFigures(item.figures);
-    const text = typeof item.text === 'string' ? item.text.trim() : '';
-    const raw = Array.isArray(item.choices) ? item.choices : [];
-    const choices = raw.map((c) => (typeof c === 'string' ? c.trim() : ''));
-    // a backslash the model forgot to escape turns \frac or \times into a control character: don't trust such text
-    const garbled = /[\b\f\r\t]|\n(?:eq|u\b|abla|otin|eg\b)/.test([text, ...choices].join(' '));
-    const whole = !garbled && item.complete !== false && figures !== null && text.length > 0 && text.length <= 6000 && choices.every((c) => c.length <= 1500);
+    const part = readPart(item);
+    const whole = part !== null && part.text.length > 0;
     const type = item.type === 'single' || item.type === 'multiple' || item.type === 'numeric' ? item.type : undefined;
     questions.push({
       num,
       x: (xmin + xmax) / 2,
       y: ymin,
       ...(type ? { type } : {}),
-      ...(item.options === 4 || item.options === 5 ? { options: item.options } : {}),
+      ...(item.options === 2 || item.options === 3 || item.options === 4 || item.options === 5 ? { options: item.options } : {}),
       ...(typeof item.section === 'string' && item.section.trim() ? { section: item.section.trim().slice(0, 40) } : {}),
-      ...(whole ? { text, choices, figures: figures! } : {}),
+      ...(whole ? { text: part.text, choices: part.choices, figures: part.figures } : {}),
+      ...(item.complete === false ? { partial: true } : {}),
       ...(typeof item.answer === 'string' && item.answer.trim() ? { answer: cleanAnswer(item.answer) } : {}),
     });
   }
@@ -90,5 +121,6 @@ export function parseAiPage(text: string): AiPage | null {
     const answer = cleanAnswer(item.answer);
     if (answer) key.push({ num, answer });
   }
-  return { role, questions, key };
+  const continued = d.continued ? readPart(d.continued) : null;
+  return { role, questions, key, ...(continued ? { continued } : {}) };
 }

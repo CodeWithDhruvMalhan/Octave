@@ -11,7 +11,7 @@ export type PageRole = 'questions' | 'key' | 'skip';
  */
 export interface MarkerMeta {
   type: 'single' | 'multiple' | 'numeric';
-  options: 4 | 5;
+  options: 2 | 3 | 4 | 5;
   /** how the options are printed on the paper */
   labels: 'letters' | 'numbers';
   /** short label such as "Physics Section B", or '' */

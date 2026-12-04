@@ -4,9 +4,8 @@
 import Link from 'next/link';
 import { routes } from '@/lib/exam/routes';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { loadSetup } from '@/lib/exam/ai/providers';
-import { MAX_PAGES, readPaper } from '@/lib/exam/import';
+import { useState } from 'react';
+import { buildQuestions, cutQuestions, MAX_PAGES, readPaper } from '@/lib/exam/import';
 import { newId, PRESETS, type Paper } from '@/lib/exam/types';
 import { baseName, formatBytes, isImage, isPdf } from '@/lib/exam/files';
 import { attemptsOnlyUsing, deletePaper, savePaper } from '@/lib/exam/storage';
@@ -41,9 +40,8 @@ export default function PaperHome() {
   const [files, setFiles] = useState<File[]>([]);
   // Does the uploaded PDF hold the questions? When it is only answers or solutions, the questions come as a second upload.
   const [hasQuestions, setHasQuestions] = useState(true);
-  const [aiEveryPage, setAiEveryPage] = useState(false);
-  // with a saved key, questions become text unless the student turns that off
-  useEffect(() => setAiEveryPage(loadSetup() !== null), []);
+  // questions become text unless the student turns that off
+  const [aiEveryPage, setAiEveryPage] = useState(true);
   const [questionFiles, setQuestionFiles] = useState<File[]>([]);
   const [confirming, setConfirming] = useState<string | null>(null);
   const job = useJob();
@@ -67,7 +65,7 @@ export default function PaperHome() {
     job.run(async (signal, onProgress) => {
       // questions first, then the answer file: the reader treats the last files as the key
       const ordered = hasQuestions ? files : [...questionFiles, ...files];
-      const { images, detection, ai, reader } = await readPaper(ordered, onProgress, signal, { keyFileCount: hasQuestions ? 0 : files.length, aiEveryPage });
+      const { images, detection, ai, reader, aiProblem, aiMissed } = await readPaper(ordered, onProgress, signal, { keyFileCount: hasQuestions ? 0 : files.length, aiEveryPage });
       const id = newId();
       const now = Date.now();
       const paper: Paper = {
@@ -80,17 +78,31 @@ export default function PaperHome() {
         questions: [],
         config: PRESETS[0]!.config,
       };
-      await savePaper(paper, { paperId: id, images, layout: detection.pages, markers: detection.markers, key: [...detection.key.values()], clean: true });
+      const pages = { paperId: id, images, layout: detection.pages, markers: detection.markers, key: [...detection.key.values()], clean: true };
+      // When every question is already text there are no edges to check, so go straight to the answers.
+      const asked = detection.markers.filter((m) => m.type === 'question' && detection.pages[m.page]?.role === 'questions');
+      let built: Pick<Paper, 'questions' | 'labels'> | null = null;
+      if (!detection.guessed && asked.length > 0 && asked.every((m) => m.meta?.text)) {
+        const crops = await cutQuestions(images, detection.pages, detection.markers, pages.clean, onProgress);
+        if (signal.aborted) return;
+        const result = buildQuestions(paper, detection.markers, detection.key, crops);
+        if (result.questions.length === asked.length) built = result;
+      }
+      await savePaper(built ? { ...paper, ...built, status: 'answers' } : paper, pages);
       if (reader === 'text' && !hasQuestions && !detection.key.size) toast('No answers were found in the answer file. You can enter them in the next steps.', 'error');
       if (ai === 'used') toast('An AI service helped to read this paper. Please check the questions and answers.');
-      else if (ai === 'unavailable' && !detection.guessed) toast('Some questions or answers may be missing. Please check them.', 'error');
+      else if (ai === 'unavailable') {
+        const why = aiProblem?.includes(' ') ? aiProblem : 'AI reading is not available just now.';
+        toast(`${why} Questions are shown as pictures. Add your own AI key to get them as text.`, 'error');
+      }
+      if (aiMissed) toast(`The AI could not read ${aiMissed} ${aiMissed === 1 ? 'page' : 'pages'}, so those questions may be pictures.`, 'error');
       if (detection.guessed) toast('Question numbers could not be read, so starts were guessed. Please check them.', 'error');
-      router.push(routes.paper(id, 'questions'));
+      router.push(routes.paper(id, built ? 'answers' : 'questions'));
     });
 
   const papers = library.data?.papers;
   return (
-    <ToolPage title="Paper to CBT" blurb="Turn a question paper into a timed, computer style test. Digital PDFs are read on this device from their own text, so no AI is needed. Only scans that are hard to read can use your own AI key.">
+    <ToolPage title="Paper to CBT" blurb="Turn a question paper into a timed, computer style test. AI writes out each question as text and picks its type; only diagrams stay as pictures.">
       <ResumeBanner />
 
       {job.busy ? (

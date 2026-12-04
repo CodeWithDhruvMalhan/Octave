@@ -95,14 +95,15 @@ function Figure({ image, width }: { image: Blob; width: number }) {
 
 /**
  * The question as real text with its diagrams. Falls back to the picture of the printed question when there
- * is no text or some maths cannot be drawn faithfully; the student can also switch to the original.
+ * is no text or its options do not match the type; the student can also switch to the original.
  */
 export function QuestionView({ question, labels, alt }: { question: Question; labels: Paper['labels']; alt: string }) {
   const [original, setOriginal] = useState(false);
   const stem = question.text ? parseRich(question.text) : null;
   const choices = (question.choices ?? []).map(parseRich);
   const count = question.type === 'numeric' ? 0 : question.options;
-  const usable = stem && choices.every(Boolean) && choices.length === count;
+  const usable = stem && choices.length === count;
+  const undrawn = [...(stem ?? []), ...choices.flat()].some((p) => typeof p === 'object' && p !== null && 'source' in p);
   const picture = <QuestionImage image={question.image} width={question.width} alt={alt} />;
   if (!usable) return picture;
   return (
@@ -114,6 +115,7 @@ export function QuestionView({ question, labels, alt }: { question: Question; la
         picture
       ) : (
         <div className="q-text">
+          {undrawn && <small className="muted">Part of the maths is shown as typed code. Use “Show original” to see it as printed.</small>}
           <Rich parts={stem} />
           {question.figures?.map((f, i) => <Figure key={i} image={f.image} width={f.width} />)}
           {choices.length > 0 && (
@@ -121,7 +123,7 @@ export function QuestionView({ question, labels, alt }: { question: Question; la
               {choices.map((c, i) => (
                 <li key={i}>
                   <strong>({optionName(LETTERS[i]!, labels)})</strong>
-                  <Rich parts={c!} />
+                  <Rich parts={c} />
                 </li>
               ))}
             </ul>

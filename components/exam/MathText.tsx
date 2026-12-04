@@ -15,7 +15,12 @@ function draw(node: MNode, key: number): ReactNode {
 export function Rich({ parts }: { parts: Parts }) {
   return (
     <span className="rich">
-      {parts.map((p, i) => (typeof p === 'string' ? p : createElement('math', { key: i, display: p.display ? 'block' : 'inline' }, p.math.map(draw))))}
+      {parts.map((p, i) => {
+        if (typeof p === 'string') return p;
+        if ('source' in p) return <code key={i}>{p.source}</code>;
+        // display style keeps integral and summation signs full size with their limits
+        return createElement('math', { key: i, display: p.display ? 'block' : 'inline', displaystyle: 'true' }, p.math.map(draw));
+      })}
     </span>
   );
 }

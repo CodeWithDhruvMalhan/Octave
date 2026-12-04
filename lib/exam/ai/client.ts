@@ -69,20 +69,34 @@ async function readOne(image: string, signal: AbortSignal): Promise<AiPage> {
   }
 }
 
-/** One result per page, in order. Throws AiUnavailable when any page cannot be read. */
-export async function readPagesWithAi(pages: Blob[], signal: AbortSignal, onProgress: (done: number, total: number) => void): Promise<AiPage[]> {
-  const out: AiPage[] = new Array(pages.length);
+/** Failures that will happen again for every page. */
+const FATAL = new Set(['signin', 'not_configured', 'limit', 'offline']);
+
+/**
+ * One result per page, in order; null for a page the AI could not read. Throws AiUnavailable when no page
+ * can be read, or the reason applies to every page.
+ */
+export async function readPagesWithAi(pages: Blob[], signal: AbortSignal, onProgress: (done: number, total: number) => void): Promise<(AiPage | null)[]> {
+  const out: (AiPage | null)[] = new Array(pages.length).fill(null);
+  let failure: AiUnavailable | null = null;
   let next = 0;
   let done = 0;
   const worker = async () => {
     while (next < pages.length) {
       throwIfAborted(signal);
       const i = next++;
-      out[i] = await readOne(await encode(pages[i]!), signal);
+      try {
+        out[i] = await readOne(await encode(pages[i]!), signal);
+      } catch (error) {
+        // a refused key arrives with the provider's own sentence
+        if (!(error instanceof AiUnavailable) || FATAL.has(error.message) || error.message.includes(' ')) throw error;
+        failure = error;
+      }
       onProgress(++done, pages.length);
     }
   };
   onProgress(0, pages.length);
   await Promise.all(Array.from({ length: Math.min(loadSetup() ? PARALLEL_OWN_KEY : PARALLEL, pages.length) }, worker));
+  if (failure && out.every((p) => !p)) throw failure;
   return out;
 }

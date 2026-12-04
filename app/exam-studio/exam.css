@@ -310,6 +310,9 @@ body.exam-open { overflow: hidden; }
 .xs .q-text { display: flex; flex-direction: column; gap: 0.9rem; font-size: 1.05rem; overflow-x: auto; }
 .xs .q-text .rich { white-space: pre-wrap; overflow-wrap: anywhere; }
 .xs .q-text math { font-size: 1.1em; math-style: normal; }
+/* room for tall signs, so an integral or a sum is never clipped by the scrolling box */
+.xs .q-text .rich { line-height: 1.9; padding-block: 0.25em; }
+.xs .q-text code { font-size: 0.9em; overflow-wrap: anywhere; }
 .xs .q-text img { align-self: flex-start; background: #fff; border-radius: 8px; padding: 4px; }
 .xs .q-text ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
 .xs .q-text li { display: flex; gap: 0.6rem; align-items: baseline; }

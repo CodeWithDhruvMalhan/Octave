@@ -89,6 +89,14 @@ export async function POST(request: Request) {
                   required: ["num", "box_2d"],
                 },
               },
+              continued: {
+                type: "OBJECT",
+                properties: {
+                  text: { type: "STRING" },
+                  choices: { type: "ARRAY", items: { type: "STRING" } },
+                  figures: { type: "ARRAY", items: { type: "OBJECT", properties: { box_2d: { type: "ARRAY", items: { type: "INTEGER" } } }, required: ["box_2d"] } },
+                },
+              },
               key: {
                 type: "ARRAY",
                 items: { type: "OBJECT", properties: { num: { type: "INTEGER" }, answer: { type: "STRING" } }, required: ["num", "answer"] },
