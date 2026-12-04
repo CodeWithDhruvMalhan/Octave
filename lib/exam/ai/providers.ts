@@ -17,9 +17,9 @@ export interface Provider {
 }
 
 export const PROVIDERS: Provider[] = [
-  { id: 'gemini', name: 'Google Gemini', model: 'gemini-2.5-flash', hint: 'Free tier available. Recommended.', keyUrl: 'https://aistudio.google.com/apikey' },
-  { id: 'claude', name: 'Anthropic Claude', model: 'claude-sonnet-4-5', hint: 'Paid. Very accurate on maths.', keyUrl: 'https://console.anthropic.com/settings/keys' },
-  { id: 'openai', name: 'OpenAI', model: 'gpt-4o-mini', hint: 'Paid.', keyUrl: 'https://platform.openai.com/api-keys' },
+  { id: 'gemini', name: 'Google Gemini', model: 'gemini-3.8-flash', hint: 'Recommended. Check Google for free limits.', keyUrl: 'https://aistudio.google.com/apikey' },
+  { id: 'claude', name: 'Anthropic Claude', model: 'claude-sonnet-5-5', hint: 'Paid. Very accurate on maths.', keyUrl: 'https://console.anthropic.com/settings/keys' },
+  { id: 'openai', name: 'OpenAI', model: 'gpt-6-luna', hint: 'Paid.', keyUrl: 'https://platform.openai.com/api-keys' },
 ];
 
 export interface AiSetup {
@@ -70,7 +70,7 @@ export async function readPageWithKey(setup: AiSetup, image: string, signal: Abo
       headers: { 'content-type': 'application/json', 'x-goog-api-key': setup.key },
       body: JSON.stringify({
         contents: [{ role: 'user', parts: [{ text: PROMPT }, { inlineData: { mimeType: 'image/jpeg', data: image } }] }],
-        generationConfig: { temperature: 0, responseMimeType: 'application/json' },
+        generationConfig: { responseMimeType: 'application/json' },
       }),
     });
   } else if (provider.id === 'claude') {
@@ -81,7 +81,6 @@ export async function readPageWithKey(setup: AiSetup, image: string, signal: Abo
       body: JSON.stringify({
         model: provider.model,
         max_tokens: 16000,
-        temperature: 0,
         messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: image } }, { type: 'text', text: PROMPT + JSON_ONLY }] }],
       }),
     });
@@ -92,18 +91,20 @@ export async function readPageWithKey(setup: AiSetup, image: string, signal: Abo
       headers: { 'content-type': 'application/json', authorization: `Bearer ${setup.key}` },
       body: JSON.stringify({
         model: provider.model,
-        temperature: 0,
         response_format: { type: 'json_object' },
         messages: [{ role: 'user', content: [{ type: 'text', text: PROMPT + JSON_ONLY }, { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${image}` } }] }],
       }),
     });
   }
-  if (response.status === 401 || response.status === 403 || response.status === 400) throw new AiKeyError(`${provider.name} did not accept this key.`);
   if (response.status === 429 || response.status >= 500) throw new AiBusy(Number(response.headers.get('retry-after')) || 0);
-  if (!response.ok) throw new AiKeyError(`${provider.name} could not read the page (${response.status}).`);
+  if (!response.ok) {
+    // the provider's own words say whether it is the key, the model or the account
+    const said = ((await response.json().catch(() => null)) as { error?: { message?: string } } | null)?.error?.message;
+    throw new AiKeyError(`${provider.name} refused (${response.status}, model ${provider.model}): ${said?.slice(0, 200) || 'no reason given'}.`);
+  }
   const body = (await response.json().catch(() => null)) as Record<string, any> | null; // eslint-disable-line @typescript-eslint/no-explicit-any
   const text: string =
-    provider.id === 'gemini' ? body?.candidates?.[0]?.content?.parts?.[0]?.text : provider.id === 'claude' ? body?.content?.find((c: { type: string }) => c.type === 'text')?.text : body?.choices?.[0]?.message?.content;
+    provider.id === 'gemini' ? body?.candidates?.[0]?.content?.parts?.filter((p: { thought?: boolean }) => !p.thought).map((p: { text?: string }) => p.text ?? '').join('') : provider.id === 'claude' ? body?.content?.find((c: { type: string }) => c.type === 'text')?.text : body?.choices?.[0]?.message?.content;
   const page = parseAiPage(strip(text ?? ''));
   if (!page) throw new AiBusy();
   return page;

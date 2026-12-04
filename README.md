@@ -83,7 +83,7 @@ Set these in your hosting environment (and `.env.local` for development):
 | Variable | Purpose | Default |
 | --- | --- | --- |
 | `GEMINI_API_KEY` | Google AI Studio key. Without it the AI step is skipped and the on-device result is used. | none |
-| `GEMINI_MODEL` | Model name, so it can be changed without code. Use a Flash class model. | `gemini-2.5-flash` |
+| `GEMINI_MODEL` | Model name, so it can be changed without code. Use a Flash class model. | `gemini-3.8-flash` |
 | `EXAM_AI_PAGES_PER_MINUTE` | Pages one user may send per minute. | `90` |
 | `EXAM_AI_PAGES_PER_DAY` | Pages one user may send per day. | `600` |
 

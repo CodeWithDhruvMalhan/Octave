@@ -10,7 +10,7 @@ import { PROMPT } from "@/lib/exam/ai/prompt";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 /** about 2.2 MB of picture */
 const MAX_BASE64 = 3_000_000;
 /** pages per user per minute and per day, counted by each server instance */
@@ -64,7 +64,6 @@ export async function POST(request: Request) {
       body: JSON.stringify({
         contents: [{ role: "user", parts: [{ text: PROMPT }, { inlineData: { mimeType: "image/jpeg", data: image } }] }],
         generationConfig: {
-          temperature: 0,
           responseMimeType: "application/json",
           responseSchema: {
             type: "OBJECT",
@@ -121,8 +120,8 @@ export async function POST(request: Request) {
     );
   }
 
-  const body = (await upstream.json().catch(() => null)) as { candidates?: { content?: { parts?: { text?: string }[] } }[] } | null;
-  const page = parseAiPage(body?.candidates?.[0]?.content?.parts?.[0]?.text ?? "");
+  const body = (await upstream.json().catch(() => null)) as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[] } | null;
+  const page = parseAiPage((body?.candidates?.[0]?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? "").join(""));
   if (!page) return Response.json({ error: "The page could not be read.", code: "unreadable" }, { status: 502 });
   return Response.json(page);
 }
